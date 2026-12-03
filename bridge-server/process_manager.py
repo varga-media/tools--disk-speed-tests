@@ -226,16 +226,11 @@ class ProcessManagerMixin:
             try:
                 stdout, stderr = process.communicate(timeout=timeout_s)
                 if process.returncode == 0:
-                    out_f = ti['output_file']
-                    try:
-                        if os.path.exists(out_f):
-                            with open(out_f, 'r') as f:
-                                ti['result'] = json.load(f)
-                        else:
-                            ti['result'] = {'success': True, 'output': stdout,
-                                            'stderr': stderr, 'returncode': 0}
-                    except Exception:
-                        ti['result'] = {'success': True, 'output': stdout}
+                    with open(ti['output_file'], encoding='utf-8') as f:
+                        result = json.load(f)
+                    if not isinstance(result, dict) or not result.get('fio_results') or 'error' in result:
+                        raise ValueError('Missing or failed disk benchmark result')
+                    ti['result'] = result
                     ti['status'] = 'completed'
                     ti['progress'] = 100
                     ti['current_phase'] = 'completed'

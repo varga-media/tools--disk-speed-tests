@@ -2,7 +2,8 @@
 import os, signal, sys, tempfile, threading, time
 from datetime import datetime
 from typing import Dict, Any, List
-from validation import _validate_custom_fio_params, _sanitize_error
+from uuid import uuid4
+from validation import _validate_custom_fio_params, _sanitize_error, resolve_benchmark_directory
 
 
 class TestControlMixin:
@@ -10,6 +11,10 @@ class TestControlMixin:
 
     def start_test(self, test_params: Dict[str, Any]) -> Dict[str, Any]:
         """Start a disk performance test with single-instance enforcement."""
+        with self.test_start_lock:
+            return self._start_test(test_params)
+
+    def _start_test(self, test_params: Dict[str, Any]) -> Dict[str, Any]:
         try:
             self._verify_fio()
         except OSError as e:
@@ -31,7 +36,10 @@ class TestControlMixin:
                     check_available_space as _check_space,
                 )
 
-            disk_path = test_params.get('disk_path', '/tmp')
+            try:
+                disk_path = resolve_benchmark_directory(test_params.get('disk_path', '/tmp'))
+            except ValueError as error:
+                return {'success': False, 'error': str(error)}
             if not _validate_path(disk_path):
                 return {
                     'success': False,
@@ -42,8 +50,16 @@ class TestControlMixin:
                     'success': False,
                     'error': f'Refusing to test on system path: {disk_path}',
                 }
-            size_gb = float(test_params.get('size_gb', 1))
-            if not _check_space(disk_path, size_gb):
+            raw_size = test_params.get('size_gb', 1)
+            try:
+                size_gb = int(raw_size)
+            except (TypeError, ValueError, OverflowError):
+                size_gb = 0
+            if (type(raw_size) not in (int, float, str)
+                    or (isinstance(raw_size, float) and raw_size != size_gb)
+                    or not 1 <= size_gb <= 1000):
+                return {'success': False, 'error': 'Size must be a whole number from 1 to 1000 GB'}
+            if not _check_space(disk_path, size_gb + 1):
                 return {
                     'success': False,
                     'error': (
@@ -54,7 +70,7 @@ class TestControlMixin:
 
             running_ids = [
                 tid for tid, info in self.running_tests.items()
-                if info.get('status') == 'running'
+                if info.get('status') in ('starting', 'running')
             ]
             if running_ids:
                 return {
@@ -120,7 +136,7 @@ class TestControlMixin:
                     ),
                 }
 
-            test_id = f"test_{int(time.time())}"
+            test_id = f"test_{uuid4().hex}"
             args: List[str] = []
             if diskbench_test_type == 'custom' and custom_config_file:
                 args.extend(['--custom-config', custom_config_file])

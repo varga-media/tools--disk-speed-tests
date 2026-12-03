@@ -14,8 +14,8 @@ from typing import Dict, Any, Optional, List
 from pathlib import Path
 import platform
 
-from diskbench.utils.security import validate_fio_parameters, get_safe_test_directory, check_available_space
 from .exceptions import FIOExecutionError, JSONParsingError, DiskBenchError
+from .fio_config import validate_job_file
 
 logger = logging.getLogger(__name__)
 
@@ -138,9 +138,12 @@ class FioRunner:
         if not self.fio_path:
             raise FIOExecutionError("FIO binary not available", context={'fio_path': self.fio_path})
         
+        owns_directory = False
         try:
-            # Create test directory
-            os.makedirs(test_directory, exist_ok=True)
+            validate_job_file(config_content)
+            test_directory = os.path.abspath(test_directory)
+            os.mkdir(test_directory, mode=0o700)
+            owns_directory = True
             
             # Write config file
             config_file = os.path.join(test_directory, 'fio_config.ini')
@@ -156,12 +159,7 @@ class FioRunner:
                 config_file
             ]
             
-            # Validate command parameters
-            safe_cmd = validate_fio_parameters(cmd)
-            if len(safe_cmd) != len(cmd):
-                self.logger.warning("Some FIO parameters were filtered for security")
-            
-            self.logger.info(f"Running FIO command: {' '.join(safe_cmd)}")
+            self.logger.info(f"Running FIO command: {' '.join(cmd)}")
             
             # Run FIO with clean environment - ensure macOS SHM disabled and vendor PATH precedence
             env = os.environ.copy()
@@ -176,7 +174,7 @@ class FioRunner:
                 env['PATH'] = f"/opt/homebrew/bin:/usr/local/bin:{env.get('PATH','')}"
             
             self.fio_process = subprocess.Popen(
-                safe_cmd,
+                cmd,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
@@ -212,7 +210,7 @@ class FioRunner:
                         self.logger.info(f"First 5 lines: {lines}")
                         
                         # Parse JSON and log structure for debugging
-                        fio_results = json.loads(content)
+                        fio_results = self._decode_fio_report(content)
                         
                         # DEBUG: Log the actual FIO JSON structure
                         if 'jobs' in fio_results and len(fio_results['jobs']) > 0:
@@ -236,7 +234,7 @@ class FioRunner:
                     try:
                         cleaned_content = self._clean_json_output(content)
                         self.logger.info("Attempting to parse cleaned JSON content")
-                        fio_results = json.loads(cleaned_content)
+                        fio_results = self._decode_fio_report(cleaned_content)
                         processed_results = self._process_fio_results(fio_results)
                         return processed_results
                     except Exception as clean_error:
@@ -279,7 +277,7 @@ class FioRunner:
         finally:
             # Cleanup
             try:
-                if os.path.exists(test_directory):
+                if owns_directory:
                     shutil.rmtree(test_directory)
             except Exception as e:
                 self.logger.warning(f"Failed to cleanup test directory: {e}")
@@ -306,11 +304,21 @@ class FioRunner:
                 self.logger.error(f"Error stopping FIO process {self.fio_process.pid}: {e}")
             finally:
                 self.fio_process = None # Clear the process reference
-                return True
+            return True
         self.logger.info("No FIO process to stop.")
         return False
 
     
+    @staticmethod
+    def _decode_fio_report(content: str) -> dict:
+        report = json.loads(content)
+        jobs = report.get('jobs') if isinstance(report, dict) else None
+        if not isinstance(jobs, list) or not jobs:
+            raise ValueError('Missing fio job results')
+        if any(not isinstance(job, dict) or job.get('error', 0) != 0 for job in jobs):
+            raise ValueError('Invalid or failed fio job in benchmark results')
+        return report
+
     def _process_fio_results(self, fio_results: Dict[str, Any]) -> Dict[str, Any]:
         """Process raw FIO results into structured format."""
         try:

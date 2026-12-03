@@ -4,14 +4,16 @@ Test command for diskbench helper binary.
 
 import logging
 import os
-import tempfile
 import warnings
 from typing import Dict, Any, Optional, List
 from datetime import datetime
 
 from diskbench.core.fio_runner import FioRunner
 from diskbench.core.qlab_patterns import QLabTestPatterns
-from diskbench.utils.security import validate_disk_path, get_safe_test_directory, check_available_space
+from diskbench.utils.security import (
+    check_available_space, get_safe_test_directory, is_system_path,
+    resolve_benchmark_directory, validate_disk_path,
+)
 from diskbench.utils.system_info import get_system_info
 
 logger = logging.getLogger(__name__)
@@ -69,24 +71,24 @@ class DiskTestCommand:
                 test_mode = new_test_mode
 
             # Validate inputs
-            if not validate_disk_path(disk_path):
+            base_path = resolve_benchmark_directory(disk_path)
+            if is_system_path(base_path) or not validate_disk_path(base_path):
                 self.logger.error(f"Invalid disk path: {disk_path}")
                 return None
 
-            if not check_available_space(disk_path, test_size_gb + 1):  # +1GB buffer
+            if not check_available_space(base_path, test_size_gb + 1):  # +1GB buffer
                 self.logger.error(f"Insufficient space on {disk_path}")
                 return None
 
             # Get test configuration
             try:
-                config = self.qlab_patterns.get_test_config(test_mode, disk_path, test_size_gb)
+                config = self.qlab_patterns.get_test_config(test_mode, base_path, test_size_gb)
             except KeyError as e:
                 # KeyError already contains the user-friendly error message
                 self.logger.error(str(e))
                 return None
 
             # Create test directory
-            base_path = self._get_test_base_path(disk_path)
             test_directory = get_safe_test_directory(base_path, test_mode)
 
             self.logger.info(f"Running {test_mode} test on {disk_path}")
@@ -176,7 +178,8 @@ class DiskTestCommand:
         """
         try:
             # Validate inputs
-            if not validate_disk_path(disk_path):
+            base_path = resolve_benchmark_directory(disk_path)
+            if is_system_path(base_path) or not validate_disk_path(base_path):
                 self.logger.error(f"Invalid disk path: {disk_path}")
                 return None
 
@@ -184,7 +187,7 @@ class DiskTestCommand:
                 self.logger.error(f"Config file not found: {config_file}")
                 return None
 
-            if not check_available_space(disk_path, test_size_gb + 1):
+            if not check_available_space(base_path, test_size_gb + 1):
                 self.logger.error(f"Insufficient space on {disk_path}")
                 return None
 
@@ -193,12 +196,9 @@ class DiskTestCommand:
                 config_content = f.read()
 
             # Process config to inject disk path and size
-            processed_config = self._process_custom_config(
-                config_content, disk_path, test_size_gb
-            )
+            processed_config = self._process_custom_config(config_content, test_size_gb)
 
             # Create test directory
-            base_path = self._get_test_base_path(disk_path)
             test_directory = get_safe_test_directory(base_path, 'custom_test')
 
             self.logger.info(f"Running custom test on {disk_path}")
@@ -226,6 +226,9 @@ class DiskTestCommand:
 
             if not fio_results:
                 self.logger.error("FIO test failed")
+                return None
+            if 'error' in fio_results:
+                self.logger.error("FIO test failed: %s", fio_results['error'])
                 return None
 
             # Basic analysis (no QLab-specific analysis for custom tests)
@@ -255,27 +258,15 @@ class DiskTestCommand:
             self.logger.error(f"Error executing custom test: {e}")
             return None
 
-    def _get_test_base_path(self, disk_path: str) -> str:
-        """Get base path for test files."""
-        if disk_path.startswith('/dev/'):
-            # For raw devices, use /tmp
-            return '/tmp'
-        elif disk_path.startswith('/Volumes/'):
-            # For mounted volumes, use the volume
-            return disk_path
-        else:
-            # For other paths, use the path itself
-            return disk_path
-
-    def _process_custom_config(self, config_content: str, disk_path: str,
-                               test_size_gb: int) -> str:
-        """Process custom config to inject disk path and size."""
+    def _process_custom_config(self, config_content: str, test_size_gb: int) -> str:
+        """Expand placeholders using only paths relative to the private directory."""
         # Replace placeholders in config
         processed = config_content
 
         # Common replacements
         replacements = {
-            '${DISK_PATH}': disk_path,
+            '${TEST_FILE}': 'benchmark.dat',
+            '${DISK_PATH}/': '',
             '${TEST_SIZE}': f'{test_size_gb}G',
             '${TEST_SIZE_MB}': str(test_size_gb * 1024),
             '${TEST_SIZE_KB}': str(test_size_gb * 1024 * 1024)

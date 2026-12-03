@@ -17,6 +17,8 @@ import argparse
 import json
 import logging
 import signal
+import stat
+import tempfile
 from typing import List, Optional, Dict, Any, Union
 from pathlib import Path
 
@@ -34,7 +36,7 @@ try:
         handle_validate_command as handle_setup_validate_command,
     )
     from diskbench.utils.logging import setup_logging
-    from diskbench.utils.security import validate_disk_path, sanitize_filename
+    from diskbench.utils.security import is_system_path, validate_disk_path, sanitize_filename
     from diskbench.utils.system_info import get_system_info
 except ImportError as e:
     sys.stderr.write(f"Import error: {e}\n")
@@ -51,12 +53,36 @@ def signal_handler(signum: int, frame: Any) -> None:
         logger.info(f"Received signal {signum}, stopping FIO test...")
         current_test_command.stop_test()
         logger.info("FIO test stop signal sent")
-    sys.exit(0)
+    sys.exit(128 + signum)
 
 
 # Set up signal handlers
 signal.signal(signal.SIGTERM, signal_handler)
 signal.signal(signal.SIGINT, signal_handler)
+
+
+def save_results(output: str, result: dict, config_file: Optional[str] = None) -> None:
+    target = Path(output).absolute()
+    if is_system_path(str(target.parent)):
+        raise ValueError("Refusing to write benchmark output in a system directory")
+    try:
+        mode = target.lstat().st_mode
+    except FileNotFoundError:
+        pass
+    else:
+        if not stat.S_ISREG(mode) or (config_file and target.samefile(config_file)):
+            raise ValueError("Benchmark output must be a regular file separate from the input")
+
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=target.parent,
+                                         prefix='.diskbench-result-', delete=False) as handle:
+            temporary = Path(handle.name)
+            json.dump(result, handle, indent=2)
+        os.replace(temporary, target)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -256,7 +282,7 @@ def validate_arguments(args: argparse.Namespace) -> List[str]:
             errors.append(f"Custom config file is not readable: {args.custom_config}")
 
     # Size validation
-    if args.size and (args.size < 1 or args.size > 1000):
+    if not 1 <= args.size <= 1000:
         errors.append("Test size must be between 1 and 1000 GB")
 
     return errors
@@ -416,8 +442,7 @@ def main() -> int:
 
             # Save results to output file
             try:
-                with open(args.output, 'w') as f:
-                    json.dump(result_test, f, indent=2)
+                save_results(args.output, result_test, args.custom_config)
                 logger.info(f"Results saved to {args.output}")
             except Exception as e:
                 logger.error(f"Failed to save results: {e}")

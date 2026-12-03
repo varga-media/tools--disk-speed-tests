@@ -98,6 +98,7 @@ def test_get_safe_test_directory_generates_unique_path(tmp_path):
     assert result.startswith(str(tmp_path))
     basename = os.path.basename(result)
     assert basename.startswith('diskbench_Pattern_')
+    assert result != security.get_safe_test_directory(str(tmp_path), 'My Test/Pattern')
 
 
 def test_check_available_space_respects_statvfs(monkeypatch, tmp_path):
@@ -108,8 +109,12 @@ def test_check_available_space_respects_statvfs(monkeypatch, tmp_path):
     assert security.check_available_space(str(tmp_path), required_gb=1) is False
 
 
-def test_check_available_space_dev_disk_short_circuits():
-    assert security.check_available_space('/dev/disk1', required_gb=500) is True
+def test_check_available_space_fails_closed(monkeypatch, tmp_path):
+    def inaccessible(_):
+        raise OSError("no stat")
+
+    monkeypatch.setattr(os, 'statvfs', inaccessible)
+    assert security.check_available_space(str(tmp_path), required_gb=1) is False
 
 
 def test_is_system_path_detection(tmp_path):

@@ -286,19 +286,10 @@ class QLabTestPatterns:
             'fio_config': pattern['fio_template']
         }
 
-        # If disk_path and test_size_gb are provided, process the template
+        # fio runs in a private directory on the selected filesystem.
         if disk_path and test_size_gb:
-            # Create test file path
-            if disk_path.startswith('/dev/'):
-                test_file = f'/tmp/diskbench_test_{test_id.value}.dat'
-            elif disk_path.startswith('/Volumes/'):
-                test_file = f'{disk_path}/diskbench_test_{test_id.value}.dat'
-            else:
-                test_file = f'{disk_path}/diskbench_test_{test_id.value}.dat'
-
-            # Process template variables
             processed_config = pattern['fio_template']
-            processed_config = processed_config.replace('${TEST_FILE}', test_file)
+            processed_config = processed_config.replace('${TEST_FILE}', 'benchmark.dat')
             processed_config = processed_config.replace('${TEST_SIZE}', f'{test_size_gb}G')
 
             config['fio_config'] = processed_config

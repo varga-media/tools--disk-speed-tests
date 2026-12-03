@@ -7,8 +7,6 @@ JSON schemas and format changes between FIO versions.
 """
 
 import unittest
-import json
-import os
 import sys
 from pathlib import Path
 
@@ -26,17 +24,14 @@ class TestFioParser(unittest.TestCase):
     def setUp(self):
         """Set up test fixtures."""
         self.fio_runner = FioRunner()
-        self.fixtures_dir = test_dir / "fixtures"
-        
-    def load_fixture(self, filename):
-        """Load a JSON fixture file."""
-        fixture_path = self.fixtures_dir / filename
-        with open(fixture_path, 'r') as f:
-            return json.load(f)
     
     def test_parse_current_fio_format(self):
         """Test parsing current FIO 3.40 format with both bw and bw_bytes."""
-        fio_data = self.load_fixture("fio_3_40_output.json")
+        fio_data = {"jobs": [{
+            "job_runtime": 60000,
+            "read": {"iops": 213.25, "bw": 853, "bw_bytes": 873800, "lat_ns": {"mean": 20900}},
+            "write": {"iops": 200.5, "bw": 802, "bw_bytes": 821300, "lat_ns": {"mean": 28000}},
+        }]}
         
         # Test the _process_fio_results method
         processed = self.fio_runner._process_fio_results(fio_data)
@@ -59,7 +54,11 @@ class TestFioParser(unittest.TestCase):
 
     def test_parse_legacy_fio_format(self):
         """Test parsing legacy FIO format with only bw_bytes field."""
-        fio_data = self.load_fixture("fio_legacy_output.json")
+        fio_data = {"jobs": [{
+            "job_runtime": 30000,
+            "read": {"iops": 213.453125, "bw_bytes": 873813, "lat_ns": {"mean": 16200}},
+            "write": {"iops": 196.875, "bw_bytes": 803908, "lat_ns": {"mean": 22500}},
+        }]}
         
         # Test the _process_fio_results method
         processed = self.fio_runner._process_fio_results(fio_data)
@@ -84,7 +83,11 @@ class TestFioParser(unittest.TestCase):
 
     def test_parse_very_old_fio_format(self):
         """Test parsing very old FIO format (2.x) with minimal fields."""
-        fio_data = self.load_fixture("fio_very_old_output.json")
+        fio_data = {"jobs": [{
+            "job_runtime": 20000,
+            "read": {"iops": 128, "bw_bytes": 524288, "lat_ns": {"mean": 9000}},
+            "write": {"iops": 102, "bw_bytes": 419430, "lat_ns": {"mean": 11500}},
+        }]}
         
         # Test the _process_fio_results method
         processed = self.fio_runner._process_fio_results(fio_data)

@@ -171,14 +171,20 @@ python main.py --test thermal_maximum --disk /Volumes/Media --size 10 --output t
 
 ### Kommandozeilen-Optionen
 - `--test`: Test-Pattern (quick_max_mix, prores_422_real, prores_422_hq_real, thermal_maximum)
-- `--disk`: Ziel-Disk Pfad (/dev/diskX oder /Volumes/Name)
-- `--size`: Test-Dateigröße in GB (1-100)
+- `--disk`: Zielverzeichnis, etwa `/Volumes/Name`. Ein macOS-Gerätename wie `/dev/disk4s1` wird nur verwendet, wenn er sich zu einem eingehängten Dateisystem auflösen lässt.
+- `--size`: Test-Dateigröße in GB (1–1000)
 - `--output`: Output JSON Datei
 - `--progress`: Zeige Fortschritt während Test
 - `--json`: Formatiere Output als JSON
 - `--validate`: System-Validierung durchführen
 - `--list-disks`: Liste verfügbare Disks
 - `--version`: Version anzeigen
+
+Benchmarks legen ihre Arbeitsdateien in einem neuen privaten Verzeichnis auf
+dem gewählten Dateisystem ab. Eigene fio-Jobdateien können dort einfache relative
+Dateinamen oder `${TEST_FILE}` verwenden. Der Runner akzeptiert Messparameter
+und lokale I/O-Engines. Absolute Pfade, externe Programme, Include-Dateien
+und weitere dateispezifische Optionen werden abgewiesen.
 
 ## 📊 Understanding Results
 
@@ -291,7 +297,7 @@ cd diskbench && python main.py --list-disks
 
 - **Web GUI**: Runs in browser sandbox with no system access
 - **Helper Binary**: Requires disk access permissions for testing
-- **Raw device access**: May require admin privileges for `/dev/disk*` testing
+- **Benchmark target**: Choose a directory on a mounted filesystem that your user can write to.
 
 ## 📈 Performance Expectations
 
@@ -333,9 +339,7 @@ cd diskbench && python main.py --list-disks
 - Run `diskbench --validate` to verify
 
 **"Permission denied"**
-- Raw device testing requires admin privileges
-- Use mounted volumes instead of raw devices
-- Run with `sudo` if necessary for `/dev/disk*` access
+- Check that the selected volume is mounted and that your user can write to the target directory.
 
 **"Insufficient space"**
 - Ensure target disk has enough free space

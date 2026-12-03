@@ -3,11 +3,33 @@ Security utilities for diskbench helper binary.
 Provides input validation and sanitization functions.
 """
 
+import math
 import os
+import plistlib
 import re
 import subprocess
 from pathlib import Path
 from typing import Union, List
+from uuid import uuid4
+
+
+def resolve_benchmark_directory(path: str) -> str:
+    """Resolve a mounted macOS device alias to its filesystem, never to the device."""
+    if not isinstance(path, str) or not path or "\x00" in path:
+        raise ValueError("A benchmark directory is required")
+    if re.fullmatch(r"/dev/disk\d+(?:s\d+)*", path):
+        try:
+            result = subprocess.run(
+                ["diskutil", "info", "-plist", path], capture_output=True, check=True, timeout=5,
+            )
+            device_info = plistlib.loads(result.stdout)
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            raise ValueError("Cannot resolve the selected device to a mounted filesystem") from error
+        mount = device_info.get("MountPoint") if isinstance(device_info, dict) else None
+        if not isinstance(mount, str) or not os.path.isabs(mount) or not os.path.ismount(mount):
+            raise ValueError("The selected device has no mounted filesystem")
+        path = mount
+    return os.path.realpath(path)
 
 
 def validate_disk_path(disk_path: str) -> bool:
@@ -189,10 +211,7 @@ def get_safe_test_directory(base_path: str, test_name: str) -> str:
     # Sanitize test name
     safe_test_name = sanitize_filename(test_name)
 
-    # Create safe directory name with timestamp
-    import time
-    timestamp = int(time.time())
-    dir_name = f"diskbench_{safe_test_name}_{timestamp}"
+    dir_name = f"diskbench_{safe_test_name[:80]}_{uuid4().hex}"
 
     # Combine with base path
     test_dir = os.path.join(base_path, dir_name)
@@ -212,21 +231,16 @@ def check_available_space(path: str, required_gb: float) -> bool:
         bool: True if enough space is available
     """
     try:
-        # For raw devices (/dev/disk*), skip space check as FIO will handle this
-        if path.startswith('/dev/disk'):
-            return True
-
-        if not os.path.exists(path):
-            path = os.path.dirname(path)
+        if not math.isfinite(required_gb) or required_gb <= 0:
+            return False
 
         stat = os.statvfs(path)
         available_bytes = stat.f_bavail * stat.f_frsize
         required_bytes = required_gb * 1024 * 1024 * 1024
 
         return available_bytes >= required_bytes
-    except (OSError, AttributeError):
-        # If we can't check space, let FIO handle it
-        return True
+    except (OSError, AttributeError, TypeError, OverflowError):
+        return False
 
 
 def is_system_path(path: str) -> bool:
@@ -239,7 +253,7 @@ def is_system_path(path: str) -> bool:
     Returns:
         bool: True if path is a system path
     """
-    path = os.path.abspath(path)
+    path = os.path.realpath(path)
 
     system_paths = [
         '/System',
@@ -248,10 +262,15 @@ def is_system_path(path: str) -> bool:
         '/bin',
         '/sbin',
         '/etc',
+        '/dev',
+        '/proc',
+        '/sys',
         '/var/log',
         '/Library/System',
         '/private/etc',
         '/private/var/log'
     ]
 
-    return any(path.startswith(sys_path) for sys_path in system_paths)
+    return path == '/' or any(
+        path == sys_path or path.startswith(sys_path + '/') for sys_path in system_paths
+    )
