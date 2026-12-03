@@ -6,17 +6,18 @@ import logging
 import subprocess
 import os
 import json
-import tempfile
+import re
 import shutil
 import signal
-import time
+from threading import Lock
 from typing import Dict, Any, Optional, List
 from pathlib import Path
 import platform
 
+from diskbench.utils.reporting import decode_report, validate_fio_jobs
 from diskbench.utils.security import check_available_space, resolve_benchmark_directory
 
-from .exceptions import FIOExecutionError, JSONParsingError, DiskBenchError
+from .exceptions import FIOExecutionError
 from .fio_config import validate_job_file
 
 logger = logging.getLogger(__name__)
@@ -27,7 +28,8 @@ class FioRunner:
     def __init__(self):
         self.logger = logging.getLogger(__name__)
         self.fio_path = self._find_fio_binary()
-        self.fio_process = None # Initialize fio_process to None
+        self.fio_process = None
+        self._run_lock = Lock()
     
     def _vendor_fio_candidates(self) -> List[str]:
         """Compute possible vendored FIO binary paths for current architecture."""
@@ -135,12 +137,16 @@ class FioRunner:
         
         Raises:
             FIOExecutionError: When FIO execution fails after retries
-            JSONParsingError: When FIO output cannot be parsed
         """
         if not self.fio_path:
             raise FIOExecutionError("FIO binary not available", context={'fio_path': self.fio_path})
         
+        if not self._run_lock.acquire(blocking=False):
+            return {'error': 'This FIO runner already has an active benchmark'}
+
         owns_directory = False
+        process = None
+        communicated = False
         try:
             data_bytes = validate_job_file(config_content)
             test_directory = os.path.abspath(test_directory)
@@ -179,7 +185,7 @@ class FioRunner:
             except Exception:
                 env['PATH'] = f"/opt/homebrew/bin:/usr/local/bin:{env.get('PATH','')}"
             
-            self.fio_process = subprocess.Popen(
+            process = subprocess.Popen(
                 cmd,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
@@ -189,10 +195,12 @@ class FioRunner:
                 start_new_session=True # Start in a new process group
             )
             
-            stdout, stderr = self.fio_process.communicate()
+            self.fio_process = process
+            stdout, stderr = process.communicate()
+            communicated = True
             
-            if self.fio_process.returncode != 0:
-                error_msg = f"FIO failed with return code {self.fio_process.returncode}"
+            if process.returncode != 0:
+                error_msg = f"FIO failed with return code {process.returncode}"
                 if stderr:
                     error_msg += f". Error: {stderr}"
                 
@@ -201,128 +209,81 @@ class FioRunner:
                     'error': error_msg,
                     'fio_stdout': stdout,
                     'fio_stderr': stderr,
-                    'return_code': self.fio_process.returncode
+                    'return_code': process.returncode
                 }
             
-            # Parse results with robust error handling
-            if os.path.exists(output_file):
-                try:
-                    with open(output_file, 'r') as f:
-                        content = f.read()
-                        self.logger.info(f"Raw FIO output length: {len(content)} chars")
-                        
-                        # Log first few lines for debugging
-                        lines = content.split('\n')[:5]
-                        self.logger.info(f"First 5 lines: {lines}")
-                        
-                        # Parse JSON and log structure for debugging
-                        fio_results = self._decode_fio_report(content)
-                        
-                        # DEBUG: Log the actual FIO JSON structure
-                        if 'jobs' in fio_results and len(fio_results['jobs']) > 0:
-                            first_job = fio_results['jobs'][0]
-                            self.logger.info(f"DEBUG: First job keys: {list(first_job.keys())}")
-                            if 'read' in first_job:
-                                self.logger.info(f"DEBUG: Read stats keys: {list(first_job['read'].keys())}")
-                                self.logger.info(f"DEBUG: Read stats sample: {dict(list(first_job['read'].items())[:10])}")
-                            if 'write' in first_job:
-                                self.logger.info(f"DEBUG: Write stats keys: {list(first_job['write'].keys())}")
-                    
-                    # Process and enhance results
-                    processed_results = self._process_fio_results(fio_results)
-                    return processed_results
-                    
-                except json.JSONDecodeError as e:
-                    self.logger.error(f"JSON parse error at line {e.lineno}, column {e.colno}")
-                    self.logger.error(f"Error message: {e.msg}")
-                    
-                    # Try to clean and retry
-                    try:
-                        cleaned_content = self._clean_json_output(content)
-                        self.logger.info("Attempting to parse cleaned JSON content")
-                        fio_results = self._decode_fio_report(cleaned_content)
-                        processed_results = self._process_fio_results(fio_results)
-                        return processed_results
-                    except Exception as clean_error:
-                        self.logger.error(f"Cleaned JSON parsing also failed: {clean_error}")
-                        
-                        # Return error with diagnostic info
-                        return {
-                            'error': f'JSON parsing failed: {e.msg}',
-                            'json_error_line': e.lineno,
-                            'json_error_column': e.colno,
-                            'fio_stdout': stdout,
-                            'fio_stderr': stderr,
-                            'raw_output_preview': content[:1000] if content else 'No content'
-                        }
-                        
-                except Exception as e:
-                    error_msg = f"Error reading FIO output file: {e}"
-                    self.logger.error(error_msg)
-                    return {
-                        'error': error_msg,
-                        'fio_stdout': stdout,
-                        'fio_stderr': stderr
-                    }
-            else:
-                error_msg = "FIO output file not found"
-                self.logger.error(error_msg)
-                return {
-                    'error': error_msg,
-                    'fio_stdout': stdout,
-                    'fio_stderr': stderr
-                }
-                
-        except Exception as e:
-            error_msg = f"Error running FIO test: {e}"
-            self.logger.error(error_msg)
-            return {
-                'error': error_msg,
-                'exception': str(e)
-            }
-        finally:
-            # Cleanup
+            diagnostics = {'fio_stdout': stdout, 'fio_stderr': stderr}
             try:
+                content = Path(output_file).read_text(encoding="utf-8-sig")
+            except FileNotFoundError:
+                return {'error': 'FIO output file not found', **diagnostics}
+            except (OSError, UnicodeError) as error:
+                return {'error': f'Error reading FIO output file: {error}', **diagnostics}
+
+            try:
+                fio_results = self._decode_fio_report(self._clean_json_output(content))
+            except json.JSONDecodeError as error:
+                return {
+                    'error': f'JSON parsing failed: {error.msg}',
+                    'json_error_line': error.lineno,
+                    'json_error_column': error.colno,
+                    **diagnostics,
+                }
+            except (ValueError, RecursionError) as error:
+                return {'error': f'Invalid FIO report: {error}', **diagnostics}
+
+            return self._process_fio_results(fio_results)
+
+        except Exception as error:
+            message = f"Error running FIO test: {error}"
+            self.logger.error(message)
+            return {'error': message, 'exception': str(error)}
+        finally:
+            try:
+                if process is not None and not communicated:
+                    if process.poll() is None and not self._stop_process(process):
+                        owns_directory = False
+                        self.logger.warning("Retaining workspace while FIO may still be running: %s", test_directory)
+                    for stream in (process.stdout, process.stderr):
+                        if stream is not None:
+                            stream.close()
                 if owns_directory:
                     shutil.rmtree(test_directory)
-            except Exception as e:
-                self.logger.warning(f"Failed to cleanup test directory: {e}")
-            self.fio_process = None # Clear the process reference
-    
-    def stop_fio_test(self):
-        """Terminates the running FIO process."""
-        if self.fio_process and self.fio_process.poll() is None:
-            self.logger.info(f"Attempting to stop FIO process (PID: {self.fio_process.pid})")
-            try:
-                # Send SIGTERM to the process group
-                os.killpg(self.fio_process.pid, signal.SIGTERM)
-                self.fio_process.wait(timeout=5) # Wait for graceful exit
-                self.logger.info(f"FIO process {self.fio_process.pid} terminated gracefully.")
-            except subprocess.TimeoutExpired:
-                self.logger.warning(f"FIO process {self.fio_process.pid} did not terminate gracefully, force killing.")
-                # Send SIGKILL to the process group
-                os.killpg(self.fio_process.pid, signal.SIGKILL)
-                self.fio_process.wait()
-                self.logger.info(f"FIO process {self.fio_process.pid} force killed.")
-            except ProcessLookupError:
-                self.logger.warning(f"FIO process {self.fio_process.pid} already gone.")
-            except Exception as e:
-                self.logger.error(f"Error stopping FIO process {self.fio_process.pid}: {e}")
+            except OSError as error:
+                self.logger.warning("Failed to clean up FIO test: %s", error)
             finally:
-                self.fio_process = None # Clear the process reference
+                self.fio_process = None
+                self._run_lock.release()
+
+    def stop_fio_test(self):
+        """Terminate the running FIO process without clearing the active run."""
+        process = self.fio_process
+        if process is None or process.poll() is not None:
+            return False
+        return self._stop_process(process)
+
+    def _stop_process(self, process):
+        for signum in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(process.pid, signum)
+            except ProcessLookupError:
+                # The child can exit between poll() and killpg().
+                pass
+            except OSError as error:
+                self.logger.error("Error stopping FIO process %s: %s", process.pid, error)
+                return False
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                continue
             return True
-        self.logger.info("No FIO process to stop.")
+        self.logger.error("FIO process %s did not exit after SIGKILL", process.pid)
         return False
 
-    
     @staticmethod
     def _decode_fio_report(content: str) -> dict:
-        report = json.loads(content)
-        jobs = report.get('jobs') if isinstance(report, dict) else None
-        if not isinstance(jobs, list) or not jobs:
-            raise ValueError('Missing fio job results')
-        if any(not isinstance(job, dict) or job.get('error', 0) != 0 for job in jobs):
-            raise ValueError('Invalid or failed fio job in benchmark results')
+        report = decode_report(content)
+        validate_fio_jobs(report)
         return report
 
     def _process_fio_results(self, fio_results: Dict[str, Any]) -> Dict[str, Any]:
@@ -452,47 +413,14 @@ class FioRunner:
 
         return summary
     
-    def _clean_json_output(self, content: str) -> str:
-        """Clean FIO JSON output of common contamination issues."""
-        try:
-            lines = content.split('\n')
-            json_lines = []
-            in_json = False
-            brace_count = 0
-            
-            for line in lines:
-                stripped = line.strip()
-                
-                # Skip empty lines and obvious non-JSON content
-                if not stripped:
-                    continue
-                    
-                # Skip FIO status/error messages that might contaminate JSON
-                if any(skip_pattern in stripped.lower() for skip_pattern in [
-                    'fio-', 'starting', 'jobs:', 'run status', 'error:', 'warning:'
-                ]):
-                    continue
-                
-                # Start collecting when we see opening brace
-                if stripped.startswith('{') and not in_json:
-                    in_json = True
-                    brace_count = 0
-                
-                if in_json:
-                    json_lines.append(line)
-                    
-                    # Count braces to detect end of JSON
-                    brace_count += stripped.count('{') - stripped.count('}')
-                    
-                    # Stop when we've closed all braces
-                    if brace_count == 0 and stripped.endswith('}'):
-                        break
-            
-            cleaned_content = '\n'.join(json_lines)
-            self.logger.debug(f"Cleaned JSON content length: {len(cleaned_content)} chars")
-            
-            return cleaned_content
-            
-        except Exception as e:
-            self.logger.error(f"Error cleaning JSON output: {e}")
-            return content  # Return original if cleaning fails
+    @staticmethod
+    def _clean_json_output(content: str) -> str:
+        """Strip known leading FIO banners while keeping the JSON body intact."""
+        lines = content.splitlines(keepends=True)
+        for index, line in enumerate(lines):
+            if line.strip() and not re.fullmatch(
+                r"fio-[0-9][\w.+-]*|Starting [0-9]+ (?:jobs?|process(?:es)?|threads?)",
+                line.strip(),
+            ):
+                return "".join(lines[index:])
+        return ""

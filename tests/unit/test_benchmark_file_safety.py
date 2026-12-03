@@ -286,8 +286,15 @@ def test_direct_fio_invalid_report_does_not_touch_existing_files(tmp_path, monke
     assert preserved.read_text() == "owner data"
 
 
-@pytest.mark.parametrize("report", ["", "{}", '{"fio_results": {"jobs": [1]}}'])
-def test_bridge_requires_actual_fio_results_even_with_zero_exit(report, tmp_path, monkeypatch):
+@pytest.mark.parametrize(("report", "valid"), [
+    ("", False),
+    ("{}", False),
+    ('{"fio_results": {"jobs": [1], "summary": {}}}', False),
+    ('{"fio_results": {"jobs": [{"error": 5}], "summary": {}}}', False),
+    ('{"fio_results": {"jobs": [{}], "summary": {"total_read_bw": NaN}}}', False),
+    ('{"fio_results": {"jobs": [{}], "summary": {}}}', True),
+])
+def test_bridge_requires_actual_fio_results_even_with_zero_exit(report, valid, tmp_path, monkeypatch):
     bridge = ProcessManagerMixin()
     output = tmp_path / "results.json"
     output.write_text(report)
@@ -303,7 +310,7 @@ def test_bridge_requires_actual_fio_results_even_with_zero_exit(report, tmp_path
 
     bridge._run_test_thread("test", [], 0)
 
-    if report.startswith('{"fio_results"'):
+    if valid:
         assert test["status"] == "completed"
         assert test["result"] == json.loads(report)
         bridge._save_persistent_state.assert_called_once()

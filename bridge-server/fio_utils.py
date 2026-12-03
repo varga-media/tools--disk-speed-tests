@@ -1,7 +1,6 @@
 """Mixin for FIO testing utilities: functionality tests, direct FIO execution,
 QLab direct tests, config generation, and optimal path resolution."""
 
-import json
 import os
 import re
 import subprocess
@@ -11,6 +10,7 @@ from datetime import datetime
 from typing import Dict, Any
 
 from validation import check_available_space, is_system_path, resolve_benchmark_directory, validate_disk_path
+from diskbench.utils.reporting import decode_report, validate_fio_jobs
 
 
 class FioUtilsMixin:
@@ -151,14 +151,10 @@ class FioUtilsMixin:
 
                 if result.returncode == 0:
                     try:
-                        fio_results = json.loads(result.stdout)
-                    except json.JSONDecodeError:
+                        fio_results = decode_report(result.stdout)
+                        validate_fio_jobs(fio_results)
+                    except (ValueError, RecursionError):
                         return {'success': False, 'error': 'Invalid fio JSON results', 'logs': logs}
-                    jobs = fio_results.get('jobs') if isinstance(fio_results, dict) else None
-                    if not isinstance(jobs, list) or not jobs:
-                        return {'success': False, 'error': 'Missing fio job results', 'logs': logs}
-                    if any(not isinstance(job, dict) or job.get('error', 0) != 0 for job in jobs):
-                        return {'success': False, 'error': 'Invalid or failed fio job', 'logs': logs}
                     return {
                         'success': True,
                         'message': 'Direct FIO test completed successfully',

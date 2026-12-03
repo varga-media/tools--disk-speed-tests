@@ -17,13 +17,7 @@ import argparse
 import json
 import logging
 import signal
-import stat
-import tempfile
-from typing import List, Optional, Dict, Any, Union
-from pathlib import Path
-
-# Global variable to hold the currently running test command for signal handling
-current_test_command: Optional[Any] = None
+from typing import List, Dict, Any
 
 # Import modules with error handling (use absolute package imports)
 try:
@@ -36,7 +30,8 @@ try:
         handle_validate_command as handle_setup_validate_command,
     )
     from diskbench.utils.logging import setup_logging
-    from diskbench.utils.security import is_system_path, validate_disk_path, sanitize_filename
+    from diskbench.utils.reporting import report_target, save_results
+    from diskbench.utils.security import validate_disk_path
     from diskbench.utils.system_info import get_system_info
 except ImportError as e:
     sys.stderr.write(f"Import error: {e}\n")
@@ -47,42 +42,10 @@ __version__ = "1.3.0"
 
 
 def signal_handler(signum: int, frame: Any) -> None:
-    """Handle termination signals by stopping the current test."""
-    if current_test_command:
-        logger = logging.getLogger(__name__)
-        logger.info(f"Received signal {signum}, stopping FIO test...")
-        current_test_command.stop_test()
-        logger.info("FIO test stop signal sent")
-    sys.exit(128 + signum)
-
-
-# Set up signal handlers
-signal.signal(signal.SIGTERM, signal_handler)
-signal.signal(signal.SIGINT, signal_handler)
-
-
-def save_results(output: str, result: dict, config_file: Optional[str] = None) -> None:
-    target = Path(output).absolute()
-    if is_system_path(str(target.parent)):
-        raise ValueError("Refusing to write benchmark output in a system directory")
-    try:
-        mode = target.lstat().st_mode
-    except FileNotFoundError:
-        pass
-    else:
-        if not stat.S_ISREG(mode) or (config_file and target.samefile(config_file)):
-            raise ValueError("Benchmark output must be a regular file separate from the input")
-
-    temporary = None
-    try:
-        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=target.parent,
-                                         prefix='.diskbench-result-', delete=False) as handle:
-            temporary = Path(handle.name)
-            json.dump(result, handle, indent=2)
-        os.replace(temporary, target)
-    finally:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
+    """Unwind the active benchmark and let its cleanup finish on repeated signals."""
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    raise SystemExit(128 + signum)
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -267,12 +230,14 @@ def validate_arguments(args: argparse.Namespace) -> List[str]:
         if not args.output:
             errors.append("--output is required for test operations")
         else:
-            # Validate output path
-            output_dir = os.path.dirname(os.path.abspath(args.output))
-            if not os.path.exists(output_dir):
-                errors.append(f"Output directory does not exist: {output_dir}")
-            elif not os.access(output_dir, os.W_OK):
-                errors.append(f"Output directory is not writable: {output_dir}")
+            try:
+                target = report_target(args.output, args.custom_config)
+                if not target.parent.is_dir():
+                    errors.append(f"Output parent is not a directory: {target.parent}")
+                elif not os.access(target.parent, os.W_OK | os.X_OK):
+                    errors.append(f"Output directory is not writable: {target.parent}")
+            except (OSError, ValueError, RuntimeError) as error:
+                errors.append(str(error))
 
     # Custom config file validation
     if args.custom_config:
@@ -412,9 +377,7 @@ def main() -> int:
 
         # Handle test commands
         if args.test or args.custom_config:
-            global current_test_command
             test_cmd = DiskTestCommand()
-            current_test_command = test_cmd  # Store for signal handling
 
             # Prepare test parameters
             test_params = {
@@ -426,29 +389,32 @@ def main() -> int:
                 'estimated_duration': args.estimated_duration  # Pass estimated duration
             }
 
+            handlers = {}
             try:
+                for signum in (signal.SIGINT, signal.SIGTERM):
+                    handlers[signum] = signal.getsignal(signum)
+                    signal.signal(signum, signal_handler)
                 if args.test:
                     test_params['test_mode'] = args.test
                     result_test = test_cmd.execute_builtin_test(**test_params)
                 else:
                     test_params['config_file'] = args.custom_config
                     result_test = test_cmd.execute_custom_test(**test_params)
-            finally:
-                current_test_command = None  # Clear after test completes
 
-            if result_test is None:
-                logger.error("Test execution failed")
-                return 1
+                if result_test is None:
+                    logger.error("Test execution failed")
+                    return 1
 
-            # Save results to output file
-            try:
-                save_results(args.output, result_test, args.custom_config)
+                try:
+                    save_results(args.output, result_test, args.custom_config)
+                except (OSError, ValueError, TypeError) as error:
+                    logger.error(f"Failed to save results: {error}")
+                    return 1
                 logger.info(f"Results saved to {args.output}")
-            except Exception as e:
-                logger.error(f"Failed to save results: {e}")
-                return 1
-
-            return 0
+                return 0
+            finally:
+                for signum, handler in handlers.items():
+                    signal.signal(signum, handler)
 
         # Should not reach here due to mutually exclusive group
         parser.print_help()
