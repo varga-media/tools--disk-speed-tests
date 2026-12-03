@@ -9,6 +9,7 @@ import json
 import tempfile
 import shutil
 import signal
+from threading import Lock
 import time
 from typing import Dict, Any, Optional, List
 from pathlib import Path
@@ -27,7 +28,8 @@ class FioRunner:
     def __init__(self):
         self.logger = logging.getLogger(__name__)
         self.fio_path = self._find_fio_binary()
-        self.fio_process = None # Initialize fio_process to None
+        self.fio_process = None
+        self._run_lock = Lock()
     
     def _vendor_fio_candidates(self) -> List[str]:
         """Compute possible vendored FIO binary paths for current architecture."""
@@ -139,6 +141,8 @@ class FioRunner:
         """
         if not self.fio_path:
             raise FIOExecutionError("FIO binary not available", context={'fio_path': self.fio_path})
+        if not self._run_lock.acquire(blocking=False):
+            return {'error': 'A fio benchmark is already running'}
         
         owns_directory = False
         try:
@@ -179,7 +183,7 @@ class FioRunner:
             except Exception:
                 env['PATH'] = f"/opt/homebrew/bin:/usr/local/bin:{env.get('PATH','')}"
             
-            self.fio_process = subprocess.Popen(
+            process = subprocess.Popen(
                 cmd,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
@@ -188,11 +192,12 @@ class FioRunner:
                 cwd=test_directory,
                 start_new_session=True # Start in a new process group
             )
+            self.fio_process = process
             
-            stdout, stderr = self.fio_process.communicate()
+            stdout, stderr = process.communicate()
             
-            if self.fio_process.returncode != 0:
-                error_msg = f"FIO failed with return code {self.fio_process.returncode}"
+            if process.returncode != 0:
+                error_msg = f"FIO failed with return code {process.returncode}"
                 if stderr:
                     error_msg += f". Error: {stderr}"
                 
@@ -201,7 +206,7 @@ class FioRunner:
                     'error': error_msg,
                     'fio_stdout': stdout,
                     'fio_stderr': stderr,
-                    'return_code': self.fio_process.returncode
+                    'return_code': process.returncode
                 }
             
             # Parse results with robust error handling
@@ -287,29 +292,26 @@ class FioRunner:
                     shutil.rmtree(test_directory)
             except Exception as e:
                 self.logger.warning(f"Failed to cleanup test directory: {e}")
-            self.fio_process = None # Clear the process reference
+            self.fio_process = None
+            self._run_lock.release()
     
     def stop_fio_test(self):
         """Terminates the running FIO process."""
-        if self.fio_process and self.fio_process.poll() is None:
-            self.logger.info(f"Attempting to stop FIO process (PID: {self.fio_process.pid})")
+        process = self.fio_process
+        if process and process.poll() is None:
+            self.logger.info(f"Attempting to stop FIO process (PID: {process.pid})")
             try:
-                # Send SIGTERM to the process group
-                os.killpg(self.fio_process.pid, signal.SIGTERM)
-                self.fio_process.wait(timeout=5) # Wait for graceful exit
-                self.logger.info(f"FIO process {self.fio_process.pid} terminated gracefully.")
-            except subprocess.TimeoutExpired:
-                self.logger.warning(f"FIO process {self.fio_process.pid} did not terminate gracefully, force killing.")
-                # Send SIGKILL to the process group
-                os.killpg(self.fio_process.pid, signal.SIGKILL)
-                self.fio_process.wait()
-                self.logger.info(f"FIO process {self.fio_process.pid} force killed.")
+                os.killpg(process.pid, signal.SIGTERM)
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    self.logger.warning(f"FIO process {process.pid} did not terminate gracefully, force killing.")
+                    os.killpg(process.pid, signal.SIGKILL)
+                    process.wait()
             except ProcessLookupError:
-                self.logger.warning(f"FIO process {self.fio_process.pid} already gone.")
+                self.logger.warning(f"FIO process {process.pid} already gone.")
             except Exception as e:
-                self.logger.error(f"Error stopping FIO process {self.fio_process.pid}: {e}")
-            finally:
-                self.fio_process = None # Clear the process reference
+                self.logger.error(f"Error stopping FIO process {process.pid}: {e}")
             return True
         self.logger.info("No FIO process to stop.")
         return False

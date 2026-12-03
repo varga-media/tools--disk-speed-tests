@@ -237,6 +237,59 @@ def test_fio_job_error_is_returned_and_owned_workspace_is_removed(runner, tmp_pa
     assert not workspace.exists()
 
 
+def test_runner_rejects_overlapping_runs_without_losing_the_active_process(
+    runner, tmp_path, monkeypatch,
+):
+    workspace = tmp_path / "active"
+    overlap = tmp_path / "overlap"
+    config = "[job]\nsize=1M"
+    process = SimpleNamespace(returncode=0)
+
+    def communicate():
+        result = runner.run_fio_test(config, str(overlap), 0)
+        assert "already running" in result["error"]
+        assert runner.fio_process is process
+        assert not overlap.exists()
+        return "", ""
+
+    def fake_fio(args, *, cwd, **kwargs):
+        if Path(cwd) == overlap:
+            raise AssertionError("an overlapping run spawned fio")
+        (workspace / "fio_output.json").write_text('{"jobs": [{"jobname": "active"}]}')
+        return process
+
+    process.communicate = communicate
+    spawn = Mock(side_effect=fake_fio)
+    monkeypatch.setattr(subprocess, "Popen", spawn)
+
+    assert runner.run_fio_test(config, str(workspace), 0)["jobs"][0]["jobname"] == "active"
+    assert runner.fio_process is None
+    assert not workspace.exists()
+    assert runner.run_fio_test(config, str(workspace), 0)["jobs"][0]["jobname"] == "active"
+    assert spawn.call_count == 2
+
+
+def test_stopping_active_fio_preserves_its_exit_status(runner, tmp_path, monkeypatch):
+    workspace = tmp_path / "stopped"
+    process = Mock(pid=1234, returncode=-15)
+    process.poll.return_value = None
+
+    def communicate():
+        assert runner.stop_fio_test() is True
+        return "", ""
+
+    process.communicate.side_effect = communicate
+    monkeypatch.setattr(subprocess, "Popen", Mock(return_value=process))
+    kill = Mock()
+    monkeypatch.setattr(os, "killpg", kill)
+    result = runner.run_fio_test("[job]\nsize=1M", str(workspace), 0)
+    assert result["return_code"] == -15
+    kill.assert_called_once()
+    process.wait.assert_called_once_with(timeout=5)
+    assert runner.fio_process is None
+    assert not workspace.exists()
+
+
 def test_result_output_preserves_symlink_target_and_input(tmp_path):
     source = tmp_path / "config.fio"
     source.write_text("existing content")
