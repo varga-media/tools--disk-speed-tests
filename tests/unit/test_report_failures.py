@@ -134,6 +134,9 @@ def test_runner_reaps_interrupted_child_before_removing_workspace(runner, tmp_pa
 
 def test_runner_preserves_scratch_when_process_cannot_be_stopped(runner, tmp_path, monkeypatch, caplog):
     workspace = tmp_path / "scratch"
+    # Monitoring can configure the package logger to stop propagation to pytest.
+    monkeypatch.setattr(runner.logger, "handlers", [caplog.handler])
+    monkeypatch.setattr(runner.logger, "propagate", False)
     process = Mock(pid=99999)
     process.communicate.side_effect = KeyboardInterrupt
     process.poll.return_value = None
