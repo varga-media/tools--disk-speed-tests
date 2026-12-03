@@ -101,12 +101,21 @@ def test_get_safe_test_directory_generates_unique_path(tmp_path):
     assert result != security.get_safe_test_directory(str(tmp_path), 'My Test/Pattern')
 
 
-def test_check_available_space_respects_statvfs(monkeypatch, tmp_path):
+@pytest.mark.parametrize(("blocks", "flags", "inodes", "expected"), [
+    (1, 0, 100, False),
+    (1024, os.ST_RDONLY, 100, False),
+    (1024, 0, 0, False),
+    (1024, 0, 100, True),
+])
+def test_check_available_space_respects_statvfs(monkeypatch, tmp_path, blocks, flags, inodes, expected):
     def fake_statvfs(_):
-        return SimpleNamespace(f_bavail=1000, f_frsize=1024)
+        return SimpleNamespace(
+            f_bavail=blocks, f_bfree=2048, f_frsize=1024**2,
+            f_flag=flags, f_files=100, f_favail=inodes,
+        )
 
     monkeypatch.setattr(os, 'statvfs', fake_statvfs)
-    assert security.check_available_space(str(tmp_path), required_gb=1) is False
+    assert security.check_available_space(str(tmp_path), required_gb=1) is expected
 
 
 def test_check_available_space_fails_closed(monkeypatch, tmp_path):

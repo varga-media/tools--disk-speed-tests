@@ -73,13 +73,13 @@ def test_execute_builtin_invalid_disk_path_returns_none(cmd, monkeypatch):
     assert res is None
 
 
-def test_execute_builtin_insufficient_space_returns_none(cmd, monkeypatch):
+def test_execute_builtin_insufficient_space_returns_none(cmd, monkeypatch, tmp_path):
     import diskbench.commands.test as cmd_mod
     monkeypatch.setattr(cmd_mod, "validate_disk_path", lambda p: True)
     monkeypatch.setattr(cmd_mod, "check_available_space", lambda p, gb: False)
 
     res = cmd.execute_builtin_test(
-        disk_path="/Volumes/Test",
+        disk_path=str(tmp_path),
         test_mode="quick_max_speed",
         test_size_gb=10,
         output_file="/tmp/out.json",
@@ -89,7 +89,7 @@ def test_execute_builtin_insufficient_space_returns_none(cmd, monkeypatch):
     assert res is None
 
 
-def test_execute_builtin_deprecated_mapping_and_success(cmd, monkeypatch):
+def test_execute_builtin_deprecated_mapping_and_success(cmd, monkeypatch, tmp_path):
     # Valid path and enough space
     import diskbench.commands.test as cmd_mod
     monkeypatch.setattr(cmd_mod, "validate_disk_path", lambda p: True)
@@ -104,7 +104,7 @@ def test_execute_builtin_deprecated_mapping_and_success(cmd, monkeypatch):
     monkeypatch.setattr(cmd.qlab_patterns, "get_test_config", spy_get_test_config)
 
     res = cmd.execute_builtin_test(
-        disk_path="/Volumes/Test",
+        disk_path=str(tmp_path),
         test_mode="quick_max_speed",  # deprecated
         test_size_gb=5,
         output_file="/tmp/out.json",

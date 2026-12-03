@@ -70,7 +70,7 @@ def test_custom_missing_config_returns_none(cmd, monkeypatch):
     assert res is None
 
 
-def test_custom_success_placeholders_injected(cmd, monkeypatch):
+def test_custom_success_placeholders_injected(cmd, monkeypatch, tmp_path):
     import diskbench.commands.test as cmd_mod
     monkeypatch.setattr(cmd_mod, "validate_disk_path", lambda p: True)
     monkeypatch.setattr(cmd_mod, "check_available_space", lambda p, gb: True)
@@ -88,7 +88,7 @@ def test_custom_success_placeholders_injected(cmd, monkeypatch):
         temp_path = tf.name
 
     try:
-        disk = "/Volumes/Target"
+        disk = str(tmp_path.resolve())
         size_gb = 3
         res = cmd.execute_custom_test(
             disk_path=disk,
@@ -105,8 +105,7 @@ def test_custom_success_placeholders_injected(cmd, monkeypatch):
         assert f"rate={size_gb*1024}M" in processed
         assert f"bs={size_gb*1024*1024}K" in processed
 
-        # Ensure test directory is on the volume for mounted paths
-        assert cmd._calls['test_dir'].startswith(disk)
+        assert Path(cmd._calls['test_dir']).parent == Path(disk)
     finally:
         os.unlink(temp_path)
 

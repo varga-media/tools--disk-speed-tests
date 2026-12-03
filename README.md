@@ -288,7 +288,9 @@ cd diskbench && python main.py --list-disks
 ### Built-in Safety Features
 
 - **Disk path validation**: Prevents access to system-critical paths
-- **Space checking**: Ensures sufficient free space before testing
+- **Space checking**: Checks available blocks and inodes on writable filesystems
+  before running fio. Job files need an explicit positive size for each job.
+  The runner budgets the generated files, shared named files and a 1 GiB reserve.
 - **Parameter sanitization**: Validates all user inputs
 - **Safe test directories**: Uses isolated test locations
 - **Cleanup procedures**: Removes test files after completion

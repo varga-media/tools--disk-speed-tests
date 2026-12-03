@@ -14,6 +14,8 @@ from typing import Dict, Any, Optional, List
 from pathlib import Path
 import platform
 
+from diskbench.utils.security import check_available_space, resolve_benchmark_directory
+
 from .exceptions import FIOExecutionError, JSONParsingError, DiskBenchError
 from .fio_config import validate_job_file
 
@@ -140,8 +142,12 @@ class FioRunner:
         
         owns_directory = False
         try:
-            validate_job_file(config_content)
+            data_bytes = validate_job_file(config_content)
             test_directory = os.path.abspath(test_directory)
+            parent = resolve_benchmark_directory(os.path.dirname(test_directory))
+            test_directory = os.path.join(parent, os.path.basename(test_directory))
+            if not check_available_space(parent, data_bytes / 1024**3 + 1):
+                raise ValueError("Insufficient writable space for fio job files and 1 GiB reserve")
             os.mkdir(test_directory, mode=0o700)
             owns_directory = True
             

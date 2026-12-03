@@ -659,10 +659,10 @@ class SetupManager:
 
         # Test 2: Disk Access Test
         try:
-            test_file = '/tmp/diskbench_access_test'
-            with open(test_file, 'w') as f:
-                f.write('test')
-            os.remove(test_file)
+            with tempfile.TemporaryFile(prefix='diskbench-access-') as probe:
+                probe.write(b'test')
+                probe.flush()
+                os.fsync(probe.fileno())
             tests['disk_access_test'] = True
             logger.info("Disk access test: PASS")
         except Exception as e:

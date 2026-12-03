@@ -29,7 +29,14 @@ def resolve_benchmark_directory(path: str) -> str:
         if not isinstance(mount, str) or not os.path.isabs(mount) or not os.path.ismount(mount):
             raise ValueError("The selected device has no mounted filesystem")
         path = mount
-    return os.path.realpath(path)
+    absolute = os.path.abspath(path)
+    resolved = os.path.realpath(absolute)
+    if absolute == "/Volumes" or absolute.startswith("/Volumes/"):
+        volume = "/".join(absolute.split("/")[:3])
+        if (volume == "/Volumes" or not os.path.ismount(volume)
+                or os.path.commonpath((volume, resolved)) != volume):
+            raise ValueError("The selected directory is outside a mounted volume")
+    return resolved
 
 
 def validate_disk_path(disk_path: str) -> bool:
@@ -235,6 +242,8 @@ def check_available_space(path: str, required_gb: float) -> bool:
             return False
 
         stat = os.statvfs(path)
+        if stat.f_flag & os.ST_RDONLY or (stat.f_files > 0 and stat.f_favail == 0):
+            return False
         available_bytes = stat.f_bavail * stat.f_frsize
         required_bytes = required_gb * 1024 * 1024 * 1024
 

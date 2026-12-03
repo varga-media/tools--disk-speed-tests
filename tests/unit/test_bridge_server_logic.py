@@ -41,38 +41,37 @@ def test_extract_json_from_output_mixed_logs():
     assert data["value"] == 42
 
 
-def _mock_disk_validation(monkeypatch):
-    """Mock disk path validation to always pass for /Volumes/Test."""
-    monkeypatch.setattr(bridge, "validate_disk_path", lambda p: p == "/Volumes/Test")
+def _mock_disk_validation(monkeypatch, disk_path):
+    monkeypatch.setattr(bridge, "validate_disk_path", lambda p: p == disk_path)
     monkeypatch.setattr(bridge, "is_system_path", lambda p: False)
     monkeypatch.setattr(bridge, "check_available_space", lambda p, s: True)
 
 
 @pytest.mark.parametrize("status", ["starting", "running"])
-def test_start_test_rejects_when_already_running(monkeypatch, status):
+def test_start_test_rejects_when_already_running(monkeypatch, tmp_path, status):
     b = bridge.DiskBenchBridge()
 
     monkeypatch.setattr(b, "_verify_fio", lambda: {"path": "/usr/local/bin/fio", "version": "fio-3.40"})
-    _mock_disk_validation(monkeypatch)
+    _mock_disk_validation(monkeypatch, str(tmp_path.resolve()))
 
     # Insert a running test
     b.running_tests["test_1"] = {"status": status}
-    result = b.start_test({"test_type": "quick_max_speed", "disk_path": "/Volumes/Test", "size_gb": 1})
+    result = b.start_test({"test_type": "quick_max_speed", "disk_path": str(tmp_path), "size_gb": 1})
     assert result["success"] is False
     assert "already running" in result["error"]
 
 
-def test_start_test_mapping_and_validation(monkeypatch):
+def test_start_test_mapping_and_validation(monkeypatch, tmp_path):
     b = bridge.DiskBenchBridge()
 
     monkeypatch.setattr(b, "_verify_fio", lambda: {"path": "/usr/local/bin/fio", "version": "fio-3.40"})
-    _mock_disk_validation(monkeypatch)
+    _mock_disk_validation(monkeypatch, str(tmp_path.resolve()))
 
     # Prevent background thread from starting
     import threading
     monkeypatch.setattr(threading, "Thread", DummyThread)
 
-    params = {"test_type": "quick_max_speed", "disk_path": "/Volumes/Test", "size_gb": 1, "show_progress": False}
+    params = {"test_type": "quick_max_speed", "disk_path": str(tmp_path), "size_gb": 1, "show_progress": False}
     result = b.start_test(params)
     assert result["success"] is True
     assert result["diskbench_test_type"] == "quick_max_mix"

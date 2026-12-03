@@ -1,3 +1,4 @@
+import errno
 import json
 import logging
 import os
@@ -12,6 +13,8 @@ from unittest.mock import Mock
 import pytest
 
 from diskbench.commands.test import DiskTestCommand
+from diskbench.commands.setup import SetupManager
+from diskbench.core.fio_config import validate_job_file
 from diskbench.core.fio_runner import FioRunner
 from diskbench.core.qlab_patterns import QLabTestPatterns
 from diskbench.main import save_results
@@ -113,6 +116,111 @@ def test_raw_device_alias_resolves_only_to_a_mounted_directory(tmp_path, monkeyp
     run.return_value.stdout = plistlib.dumps({})
     with pytest.raises(ValueError, match="no mounted filesystem"):
         resolve_benchmark_directory("/dev/disk4s1")
+
+
+def test_bridge_rejects_stale_volume_alias_before_spawning(tmp_path, monkeypatch):
+    bridge = FioUtilsMixin()
+    bridge.logger = logging.getLogger(__name__)
+    monkeypatch.setattr(bridge, "_find_fio_binary", lambda *_: "/test/fio")
+    realpath = os.path.realpath
+    volume = "/Volumes/test-volume"
+    monkeypatch.setattr(os.path, "realpath", lambda path: str(tmp_path) if path == volume else realpath(path))
+    monkeypatch.setattr(os.path, "ismount", lambda _: False)
+    spawn = Mock()
+    monkeypatch.setattr(subprocess, "run", spawn)
+
+    result = bridge.run_direct_fio_test({"target_path": volume, "size": "1M"})
+
+    assert result["success"] is False
+    assert "mounted volume" in result["error"]
+    spawn.assert_not_called()
+    assert not list(tmp_path.iterdir())
+
+
+def test_fio_space_budget_counts_distinct_files_and_inherited_clones():
+    config = (
+        "[global]\nsize=1G\nnumjobs=3\n"
+        "[generated]\n"
+        "[named]\nfilename=shared.dat\n"
+        "[same-file]\nfilename=shared.dat\nsize=2G\n"
+        "[other]\nfilename=other.dat\nsize=512M\n"
+    )
+    assert validate_job_file(config) == 5 * 1024**3 + 512 * 1024**2
+
+
+@pytest.mark.parametrize("setting", ["size=0", "size=50%", "size=1G\nnumjobs=0"])
+def test_runner_rejects_unknown_or_zero_allocation_before_spawning(runner, tmp_path, monkeypatch, setting):
+    workspace = tmp_path / "scratch"
+    spawn = Mock()
+    monkeypatch.setattr(subprocess, "Popen", spawn)
+
+    result = runner.run_fio_test(f"[job]\n{setting}", str(workspace), 0)
+
+    assert "positive explicit byte size and job count" in result["error"]
+    spawn.assert_not_called()
+    assert not workspace.exists()
+
+
+def test_custom_command_checks_total_allocation_before_fio(tmp_path, monkeypatch, runner):
+    config = tmp_path / "custom.fio"
+    config.write_text("[job]\nsize=3G\nnumjobs=2\n")
+    monkeypatch.setattr(os, "statvfs", lambda _: SimpleNamespace(
+        f_bavail=4, f_frsize=1024**3, f_flag=0, f_files=100, f_favail=20,
+    ))
+    spawn = Mock()
+    monkeypatch.setattr(subprocess, "Popen", spawn)
+    command = DiskTestCommand()
+    command.fio_runner = runner
+
+    assert command.execute_custom_test(str(tmp_path), str(config), 1, "unused") is None
+    spawn.assert_not_called()
+    assert list(tmp_path.iterdir()) == [config]
+
+
+@pytest.mark.parametrize("error_number", [errno.ENOSPC, errno.EDQUOT])
+def test_runner_cleans_owned_workspace_if_config_write_hits_storage_limit(
+    runner, tmp_path, monkeypatch, error_number,
+):
+    workspace = tmp_path / "scratch"
+    spawn = Mock()
+    monkeypatch.setattr(subprocess, "Popen", spawn)
+    monkeypatch.setattr("diskbench.core.fio_runner.check_available_space", lambda *_: True)
+
+    def fail_write(*_):
+        assert workspace.is_dir()
+        raise OSError(error_number, "storage limit")
+
+    monkeypatch.setattr("diskbench.core.fio_runner.open", fail_write, raising=False)
+
+    result = runner.run_fio_test("[job]\nsize=1M", str(workspace), 0)
+
+    assert "storage limit" in result["error"]
+    spawn.assert_not_called()
+    assert not workspace.exists()
+
+
+@pytest.mark.parametrize("error_number", [None, errno.ENOSPC, errno.EDQUOT])
+def test_setup_uses_private_probe_and_reports_storage_failures(tmp_path, monkeypatch, error_number):
+    from diskbench.commands import setup
+
+    manager = SetupManager.__new__(SetupManager)
+    manager.fio_path = None
+    monkeypatch.setattr(manager, "detect_system_status", lambda: {})
+    fixed_file_open = Mock(side_effect=AssertionError("setup used a fixed filename"))
+    monkeypatch.setattr(setup, "open", fixed_file_open, raising=False)
+    temporary_file = setup.tempfile.TemporaryFile
+    probe_file = Mock(side_effect=lambda **kwargs: temporary_file(dir=tmp_path, **kwargs))
+    monkeypatch.setattr(setup.tempfile, "TemporaryFile", probe_file)
+    sync = Mock(side_effect=OSError(error_number, "storage limit") if error_number else None)
+    monkeypatch.setattr(os, "fsync", sync)
+
+    result = manager.run_validation_tests()
+
+    assert result["disk_access_test"] is (error_number is None)
+    fixed_file_open.assert_not_called()
+    probe_file.assert_called_once()
+    sync.assert_called_once()
+    assert not list(tmp_path.iterdir())
 
 
 def test_fio_job_error_is_returned_and_owned_workspace_is_removed(runner, tmp_path, monkeypatch):

@@ -65,7 +65,7 @@ class TestDiskPathValidation:
         assert result["success"] is False
         assert "system path" in result["error"].lower()
 
-    def test_rejects_insufficient_space(self, monkeypatch):
+    def test_rejects_insufficient_space(self, monkeypatch, tmp_path):
         b = _make_bridge(monkeypatch)
         monkeypatch.setattr(bridge, "validate_disk_path", lambda p: True)
         monkeypatch.setattr(bridge, "is_system_path", lambda p: False)
@@ -73,13 +73,13 @@ class TestDiskPathValidation:
 
         result = b.start_test({
             "test_type": "quick_max_speed",
-            "disk_path": "/Volumes/Test",
+            "disk_path": str(tmp_path),
             "size_gb": 999,
         })
         assert result["success"] is False
         assert "space" in result["error"].lower()
 
-    def test_accepts_valid_path(self, monkeypatch):
+    def test_accepts_valid_path(self, monkeypatch, tmp_path):
         b = _make_bridge(monkeypatch)
         monkeypatch.setattr(bridge, "validate_disk_path", lambda p: True)
         monkeypatch.setattr(bridge, "is_system_path", lambda p: False)
@@ -87,7 +87,7 @@ class TestDiskPathValidation:
 
         result = b.start_test({
             "test_type": "quick_max_speed",
-            "disk_path": "/Volumes/Test",
+            "disk_path": str(tmp_path),
             "size_gb": 1,
             "show_progress": False,
         })
@@ -160,7 +160,7 @@ class TestCustomFioValidation:
 
 class TestTempfileUsage:
 
-    def test_output_file_uses_tempfile(self, monkeypatch):
+    def test_output_file_uses_tempfile(self, monkeypatch, tmp_path):
         b = _make_bridge(monkeypatch)
         monkeypatch.setattr(bridge, "validate_disk_path", lambda p: True)
         monkeypatch.setattr(bridge, "is_system_path", lambda p: False)
@@ -168,7 +168,7 @@ class TestTempfileUsage:
 
         result = b.start_test({
             "test_type": "quick_max_speed",
-            "disk_path": "/Volumes/Test",
+            "disk_path": str(tmp_path),
             "size_gb": 1,
             "show_progress": False,
         })
