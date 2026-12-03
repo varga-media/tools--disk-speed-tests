@@ -37,8 +37,8 @@ def cmd(monkeypatch):
     monkeypatch.setattr(c, "fio_runner", DummyFioRunner())
 
     # Mock get_system_info to deterministic value
-    from utils import system_info as si
-    monkeypatch.setattr(si, "get_system_info", lambda: {"os": "macOS", "arch": "arm64"})
+    import diskbench.commands.test as command
+    monkeypatch.setattr(command, "get_system_info", lambda: {"os": "macOS", "arch": "arm64"})
 
     # Provide a minimal qlab pattern
     class DummyQLabPatterns:

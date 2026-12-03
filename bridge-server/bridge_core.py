@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 from datetime import datetime
+from threading import Lock
 from typing import Dict, Any, Optional
 
 
@@ -18,6 +19,7 @@ class DiskBenchBridgeCore:
         self.diskbench_path: str = os.path.join(os.path.dirname(__file__), '..', 'diskbench')
         self.running_tests: Dict[str, Any] = {}
         self.running_processes: Dict[str, subprocess.Popen] = {}
+        self.test_start_lock = Lock()
         self.logger: logging.Logger = logging.getLogger(__name__)
         self._fio_checked: Optional[Dict[str, str]] = None
         self.state_file: str = '.state/diskbench_bridge_state.json'

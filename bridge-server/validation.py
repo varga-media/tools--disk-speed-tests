@@ -30,6 +30,7 @@ from diskbench.utils.security import (
     validate_disk_path,
     is_system_path,
     check_available_space,
+    resolve_benchmark_directory,
 )
 
 # --- Regex constants ---

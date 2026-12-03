@@ -427,12 +427,10 @@ class SetupManager:
             return {'has_shm_issues': True, 'error': 'No FIO path available'}
 
         try:
-            # Create a minimal FIO test to check for SHM issues
-            test_file = '/tmp/fio_shm_test'
             fio_command = [
                 self.fio_path,
                 '--name=shm_test',
-                f'--filename={test_file}',
+                '--filename=benchmark.dat',
                 '--size=1M',
                 '--bs=4k',
                 '--rw=read',
@@ -445,12 +443,10 @@ class SetupManager:
                 '--output-format=json'
             ]
 
-            result = subprocess.run(
-                fio_command,
-                capture_output=True,
-                text=True,
-                timeout=30
-            )
+            with tempfile.TemporaryDirectory(prefix='diskbench-shm-') as workspace:
+                result = subprocess.run(
+                    fio_command, capture_output=True, text=True, timeout=30, cwd=workspace,
+                )
 
             # Check for shared memory error
             if result.returncode != 0 and 'failed to setup shm segment' in result.stderr:
@@ -482,13 +478,6 @@ class SetupManager:
                 'error': str(e),
                 'reason': 'test_failed'
             }
-        finally:
-            # Cleanup test file
-            try:
-                if os.path.exists('/tmp/fio_shm_test'):
-                    os.remove('/tmp/fio_shm_test')
-            except BaseException:
-                pass
 
     def _auto_fix_fio_shm(self, progress_callback=None):
         """Auto-fix FIO shared memory issues by compiling without SHM."""

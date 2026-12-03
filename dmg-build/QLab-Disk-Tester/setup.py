@@ -11,6 +11,7 @@ import os
 import sys
 import subprocess
 import json
+import tempfile
 from pathlib import Path
 
 def print_header():
@@ -196,17 +197,12 @@ def install_fio():
 def test_fio_shm():
     """Test if FIO has shared memory issues by running a small test."""
     try:
-        test_file = Path('/tmp/fio_shm_test_file')
-        result = subprocess.run([
-            'fio', '--name=shm_test', f'--filename={test_file}', '--size=1M',
-            '--bs=4k', '--rw=read', '--runtime=1', '--time_based=1',
-            '--ioengine=sync', '--direct=1', '--numjobs=1', '--group_reporting'
-        ], capture_output=True, text=True, timeout=30)
-        
-        try:
-            test_file.unlink(missing_ok=True)
-        except Exception:
-            pass # Ignore cleanup errors
+        with tempfile.TemporaryDirectory(prefix='diskbench-shm-') as workspace:
+            result = subprocess.run([
+                'fio', '--name=shm_test', '--filename=benchmark.dat', '--size=1M',
+                '--bs=4k', '--rw=read', '--runtime=1', '--time_based=1',
+                '--ioengine=sync', '--direct=1', '--numjobs=1', '--group_reporting'
+            ], capture_output=True, text=True, timeout=30, cwd=workspace)
         
         if 'failed to setup shm segment' in result.stderr.lower():
             return False

@@ -79,8 +79,8 @@ def test_custom_success_placeholders_injected(cmd, monkeypatch):
         "[job]\n"
         "filename=${DISK_PATH}/data.bin\n"
         "size=${TEST_SIZE}\n"
-        "size_mb=${TEST_SIZE_MB}\n"
-        "size_kb=${TEST_SIZE_KB}\n"
+        "rate=${TEST_SIZE_MB}M\n"
+        "bs=${TEST_SIZE_KB}K\n"
     )
     with tempfile.NamedTemporaryFile(mode='w', delete=False) as tf:
         tf.write(cfg)
@@ -100,13 +100,21 @@ def test_custom_success_placeholders_injected(cmd, monkeypatch):
         )
         assert res is not None
         processed = cmd._calls['cfg']
-        assert f"filename={disk}/data.bin" in processed
+        assert "filename=data.bin" in processed
         assert f"size={size_gb}G" in processed
-        assert f"size_mb={size_gb*1024}" in processed
-        assert f"size_kb={size_gb*1024*1024}" in processed
+        assert f"rate={size_gb*1024}M" in processed
+        assert f"bs={size_gb*1024*1024}K" in processed
 
         # Ensure test directory is on the volume for mounted paths
         assert cmd._calls['test_dir'].startswith(disk)
     finally:
         os.unlink(temp_path)
+
+
+def test_custom_runner_error_is_not_a_success(cmd, tmp_path, monkeypatch):
+    config = tmp_path / "custom.fio"
+    config.write_text("[job]\nfilename=${TEST_FILE}\nsize=${TEST_SIZE}\n")
+    monkeypatch.setattr("diskbench.commands.test.check_available_space", lambda *_: True)
+    monkeypatch.setattr(cmd.fio_runner, "run_fio_test", lambda *_: {"error": "fio failed"})
+    assert cmd.execute_custom_test(str(tmp_path), str(config), 1, str(tmp_path / "result")) is None
 

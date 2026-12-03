@@ -48,14 +48,15 @@ def _mock_disk_validation(monkeypatch):
     monkeypatch.setattr(bridge, "check_available_space", lambda p, s: True)
 
 
-def test_start_test_rejects_when_already_running(monkeypatch):
+@pytest.mark.parametrize("status", ["starting", "running"])
+def test_start_test_rejects_when_already_running(monkeypatch, status):
     b = bridge.DiskBenchBridge()
 
     monkeypatch.setattr(b, "_verify_fio", lambda: {"path": "/usr/local/bin/fio", "version": "fio-3.40"})
     _mock_disk_validation(monkeypatch)
 
     # Insert a running test
-    b.running_tests["test_1"] = {"status": "running"}
+    b.running_tests["test_1"] = {"status": status}
     result = b.start_test({"test_type": "quick_max_speed", "disk_path": "/Volumes/Test", "size_gb": 1})
     assert result["success"] is False
     assert "already running" in result["error"]

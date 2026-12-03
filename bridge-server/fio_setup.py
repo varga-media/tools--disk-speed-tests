@@ -1,5 +1,5 @@
 """Mixin: FIO SHM detection, compilation, installation, auto-fix."""
-import os, subprocess
+import os, subprocess, tempfile
 from datetime import datetime
 
 
@@ -38,12 +38,11 @@ class FioSetupMixin:
                 }
 
             log_cb('info', f'Testing FIO at: {fio_path}')
-            test_file = '/tmp/fio_shm_test'
-            with open(test_file, 'wb') as f:
-                f.write(b'0' * (1024 * 1024))
-            try:
+            with tempfile.TemporaryDirectory(prefix='diskbench-shm-') as workspace:
+                with open(os.path.join(workspace, 'benchmark.dat'), 'xb') as f:
+                    f.write(b'0' * (1024 * 1024))
                 fio_cmd = [
-                    fio_path, '--name=shm_test', f'--filename={test_file}',
+                    fio_path, '--name=shm_test', '--filename=benchmark.dat',
                     '--size=1M', '--bs=4k', '--rw=read', '--runtime=1',
                     '--time_based=1', '--ioengine=libaio', '--direct=1',
                     '--numjobs=2', '--group_reporting=1', '--output-format=json',
@@ -51,7 +50,7 @@ class FioSetupMixin:
                 env = os.environ.copy()
                 env['TMPDIR'] = '/tmp'
                 result = subprocess.run(
-                    fio_cmd, capture_output=True, text=True, timeout=10, env=env,
+                    fio_cmd, capture_output=True, text=True, timeout=10, env=env, cwd=workspace,
                 )
                 log_cb('info', f'SHM test rc: {result.returncode}')
                 if result.stderr:
@@ -88,9 +87,6 @@ class FioSetupMixin:
                         'needs_compilation': True,
                         'fio_path': fio_path, 'logs': logs,
                     }
-            finally:
-                if os.path.exists(test_file):
-                    os.remove(test_file)
         except Exception as e:
             log_cb('error', f'SHM detection failed: {e}')
             return {'success': False, 'error': str(e), 'logs': logs}
