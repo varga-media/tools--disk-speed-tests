@@ -5,6 +5,8 @@ import json, os, subprocess, sys, time
 from datetime import datetime
 from typing import Dict, Any, Optional, List
 
+from diskbench.utils.reporting import benchmark_fio_report, decode_report
+
 
 class ProcessManagerMixin:
     """Subprocess execution and FIO process lifecycle."""
@@ -226,10 +228,13 @@ class ProcessManagerMixin:
             try:
                 stdout, stderr = process.communicate(timeout=timeout_s)
                 if process.returncode == 0:
-                    with open(ti['output_file'], encoding='utf-8') as f:
-                        result = json.load(f)
-                    if not isinstance(result, dict) or not result.get('fio_results') or 'error' in result:
-                        raise ValueError('Missing or failed disk benchmark result')
+                    try:
+                        with open(ti['output_file'], encoding='utf-8-sig') as f:
+                            result = decode_report(f.read())
+                        benchmark_fio_report(result)
+                    except (ValueError, RecursionError, OSError) as error:
+                        self.logger.warning("Cannot load benchmark report: %s", error)
+                        raise ValueError("Invalid benchmark report") from error
                     ti['result'] = result
                     ti['status'] = 'completed'
                     ti['progress'] = 100
