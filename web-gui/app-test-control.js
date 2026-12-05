@@ -58,8 +58,10 @@ DiskBenchApp.prototype.startTest = async function() {
 
         if (result && result.success) {
             this.currentTestId = result.test_id;
+            this.currentTestDuration = result.estimated_duration || 0;
             this.updateProgress(5, 'Test started successfully...');
             this.updateProgressDetails('Test is now running in background. Polling for updates...');
+            this.pollTestStatus(this.currentTestId);
         } else {
             throw new Error(result.error || 'Failed to start test');
         }
