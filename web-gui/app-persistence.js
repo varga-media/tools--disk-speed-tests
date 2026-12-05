@@ -72,27 +72,32 @@ DiskBenchApp.prototype.copyResults = function() {
 };
 
 DiskBenchApp.prototype.buildResultsSummary = function(results) {
-    const testType = this.getTestDisplayName(this.selectedTestType || results.diskbench_test_type || results.test_type || 'unknown');
-    const devicePath = this.selectedDisk?.device || results.params?.disk_path || results.disk_path || '';
+    const r = (results && typeof results === 'object') ? results : {};
+    const testType = this.getTestDisplayName(this.selectedTestType || r.diskbench_test_type || r.test_type || 'unknown');
+    const devicePath = this.selectedDisk?.device || r.params?.disk_path || r.disk_path || '';
     const alias = this.getDiskAlias(devicePath) || '';
-    const diskName = alias || this.selectedDisk?.name || results.params?.disk_path || results.disk_path || 'Unknown';
+    const diskName = alias || this.selectedDisk?.name || r.params?.disk_path || r.disk_path || 'Unknown';
     const diskDev = devicePath;
-    const ts = results.end_time || results.test_time || new Date().toISOString();
+    const ts = r.end_time || r.test_time || new Date().toISOString();
 
-    const s = (results?.fio_results?.summary) || (results?.result?.fio_results?.summary) ||
-              (results?.result?.summary) || (results?.summary) || {};
+    const s = (r.fio_results?.summary) || (r.result?.fio_results?.summary) ||
+              (r.result?.summary) || (r.summary) || {};
 
-    const readBW = ((s.total_read_bw || 0) / 1024);
-    const writeBW = ((s.total_write_bw || 0) / 1024);
-    const iops = (s.total_read_iops || s.iops || 0);
-    const latency = (s.avg_read_latency || s.latency_avg || 0);
+    const finiteOrZero = (v) => {
+        const n = Number(v);
+        return Number.isFinite(n) ? n : 0;
+    };
+    const readBW = finiteOrZero(s.total_read_bw) / 1024;
+    const writeBW = finiteOrZero(s.total_write_bw) / 1024;
+    const iops = finiteOrZero(s.total_read_iops ?? s.iops);
+    const latency = finiteOrZero(s.avg_read_latency ?? s.latency_avg);
 
     return [
         'QLab Disk Performance Tester - Summary',
         `Test: ${testType}`,
         `Disk: ${diskName}${diskDev ? ` (${diskDev})` : ''}`,
         `Finished: ${new Date(ts).toLocaleString()}`,
-        `Read: ${readBW.toFixed(0)} MB/s | Write: ${writeBW.toFixed(0)} MB/s | IOPS: ${iops.toFixed ? iops.toFixed(0) : iops} | Latency: ${latency.toFixed ? latency.toFixed(1) : latency} ms`
+        `Read: ${readBW.toFixed(0)} MB/s | Write: ${writeBW.toFixed(0)} MB/s | IOPS: ${iops.toFixed(0)} | Latency: ${latency.toFixed(1)} ms`
     ].join('\n');
 };
 
