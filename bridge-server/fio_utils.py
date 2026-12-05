@@ -9,8 +9,16 @@ import time
 from datetime import datetime
 from typing import Dict, Any
 
-from validation import check_available_space, is_system_path, resolve_benchmark_directory, validate_disk_path
+from validation import (
+    _validate_custom_fio_params,
+    check_available_space,
+    is_system_path,
+    resolve_benchmark_directory,
+    validate_disk_path,
+)
 from diskbench.utils.reporting import decode_report, validate_fio_jobs
+
+_MAX_DIRECT_FIO_GB = 64
 
 
 class FioUtilsMixin:
@@ -102,6 +110,8 @@ class FioUtilsMixin:
                 f'Process context: Unsandboxed bridge server (PID: {os.getpid()})')
             if test_params is None:
                 test_params = {}
+            elif not isinstance(test_params, dict):
+                raise ValueError('Direct fio parameters must be a dictionary')
 
             test_size = test_params.get('size', '100M')
             test_type = test_params.get('rw', 'read')
@@ -109,13 +119,18 @@ class FioUtilsMixin:
             duration = test_params.get('duration')
             if is_system_path(target_path) or not validate_disk_path(target_path):
                 raise ValueError('Direct fio requires an accessible benchmark directory')
-            size = re.fullmatch(r'([1-9][0-9]{0,8})([KMG])', str(test_size), re.IGNORECASE | re.ASCII)
+            if not isinstance(test_size, str):
+                raise ValueError('Direct fio size must be a string')
+            size = re.fullmatch(r'([1-9][0-9]{0,8})([KMG])', test_size, re.IGNORECASE | re.ASCII)
             if not size:
                 raise ValueError('Direct fio size must use K, M or G units')
             unit_in_gb = {'K': 1 / 1024**2, 'M': 1 / 1024, 'G': 1}[size[2].upper()]
-            if not check_available_space(target_path, int(size[1]) * unit_in_gb):
+            size_gb = int(size[1]) * unit_in_gb
+            if size_gb > _MAX_DIRECT_FIO_GB:
+                raise ValueError('Direct fio size exceeds maximum allowed 64G limit')
+            if not check_available_space(target_path, size_gb):
                 raise ValueError('Insufficient or unknown free space for direct fio test')
-            if test_type not in ('read', 'write', 'randread', 'randwrite', 'rw', 'randrw'):
+            if not isinstance(test_type, str) or test_type not in ('read', 'write', 'randread', 'randwrite', 'rw', 'randrw'):
                 raise ValueError('Unsupported direct fio read/write mode')
             if duration is not None:
                 if type(duration) is not int or not 1 <= duration <= 43200:
@@ -186,8 +201,18 @@ class FioUtilsMixin:
         log_cb = self._make_fio_logger(logs, self.logger)
 
         try:
+            if not isinstance(test_params, dict):
+                return {
+                    'success': False,
+                    'error': 'QLab test parameters must be a dictionary', 'logs': logs,
+                }
             test_type = test_params.get('test_type', 'quick_max_speed')
             target_path = test_params.get('target_path', '/tmp')
+            if not isinstance(test_type, str):
+                return {
+                    'success': False,
+                    'error': 'Invalid test_type: must be a string', 'logs': logs,
+                }
             log_cb('info', f'Starting QLab test: {test_type}')
 
             presets = {
@@ -250,26 +275,29 @@ class FioUtilsMixin:
     @staticmethod
     def _compute_timeout(args: list) -> int:
         timeout = 300
+        if not isinstance(args, (list, tuple)):
+            return timeout
         if '--test' in args:
             idx = args.index('--test')
             if idx + 1 < len(args):
                 tt = args[idx + 1]
-                if 'show' in tt:
-                    timeout = 11000
-                elif 'max_sustained' in tt:
-                    timeout = 6000
+                if isinstance(tt, str):
+                    if 'show' in tt:
+                        timeout = 11000
+                    elif 'max_sustained' in tt:
+                        timeout = 6000
         return timeout
 
     # ----- custom FIO config generation -----
     def _generate_custom_fio_config(self, params: Dict[str, Any]) -> str:
         """Generate a temporary FIO config file for custom tests."""
-        _s = lambda v: str(v).replace('\n', '').replace('\r', '')
-        duration = int(params.get('duration', 60))
-        bs = _s(params.get('block_size', '1M'))
-        rw_mix = int(params.get('rw_mix', 50))
-        nj = int(params.get('numjobs', 4))
-        iod = int(params.get('iodepth', 32))
-        rate = _s(params.get('target_rate', ''))
+        _validate_custom_fio_params(params)
+        duration = int(params['duration']) if params.get('duration') is not None else 60
+        bs = params.get('block_size', '1M')
+        rw_mix = int(params['rw_mix']) if params.get('rw_mix') is not None else 50
+        nj = int(params['numjobs']) if params.get('numjobs') is not None else 4
+        iod = int(params['iodepth']) if params.get('iodepth') is not None else 32
+        rate = params.get('target_rate') or ''
         rw = 'read' if rw_mix == 100 else ('write' if rw_mix == 0 else 'randrw')
         cfg = (
             "[global]\nioengine=posixaio\ndirect=0\ntime_based=1\n"
@@ -286,7 +314,14 @@ class FioUtilsMixin:
         if rate:
             cfg += f"rate={rate}\n"
         fd, fn = tempfile.mkstemp(suffix='.fio', prefix='diskbench_custom_')
-        with os.fdopen(fd, 'w') as f:
-            f.write(cfg)
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8') as f:
+                f.write(cfg)
+        except Exception:
+            try:
+                os.unlink(fn)
+            except OSError:
+                pass
+            raise
         self.logger.info(f"Generated custom FIO config: {fn}")
         return fn
