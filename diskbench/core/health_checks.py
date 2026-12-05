@@ -140,6 +140,8 @@ class SystemHealthChecker:
             for disk_partition in psutil.disk_partitions():
                 try:
                     usage = psutil.disk_usage(disk_partition.mountpoint)
+                    if usage.total == 0:
+                        continue
                     disks_info.append({
                         'device': disk_partition.device,
                         'mountpoint': disk_partition.mountpoint,
@@ -385,6 +387,8 @@ class SystemHealthChecker:
             for partition in partitions:
                 try:
                     usage = psutil.disk_usage(partition.mountpoint)
+                    if usage.total == 0:
+                        continue
                     used_percent = (usage.used / usage.total) * 100
                     
                     disk_data = {
