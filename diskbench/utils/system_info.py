@@ -68,21 +68,20 @@ def get_system_info() -> Dict[str, Any]:
 def _parse_size_fallback(size_str: str) -> int:
     """
     Parse size string from df -h to bytes.
-    Handles G, T, M suffixes.
+    Handles G, T, M, K, B and IEC (Gi, Ti, Mi, Ki, Bi) suffixes.
     """
     try:
         size_str = size_str.strip().upper()
-        if size_str.endswith('T'):
-            return int(float(size_str[:-1]) * (1024**4))
-        elif size_str.endswith('G'):
-            return int(float(size_str[:-1]) * (1024**3))
-        elif size_str.endswith('M'):
-            return int(float(size_str[:-1]) * (1024**2))
-        elif size_str.endswith('K'):
-            return int(float(size_str[:-1]) * 1024)
-        else:
-            # Assume bytes if no suffix, or if it's a number
-            return int(size_str)
+        for suffix, multiplier in (
+            ('TI', 1024**4), ('T', 1024**4),
+            ('GI', 1024**3), ('G', 1024**3),
+            ('MI', 1024**2), ('M', 1024**2),
+            ('KI', 1024), ('K', 1024),
+            ('BI', 1), ('B', 1),
+        ):
+            if size_str.endswith(suffix):
+                return int(float(size_str[:-len(suffix)]) * multiplier)
+        return int(size_str)
     except ValueError:
         return 0  # Return 0 if parsing fails
 
@@ -103,15 +102,16 @@ def _get_disk_info_fallback() -> Dict[str, Any]:
             raise RuntimeError("df command failed")
 
         lines_df = result_df.stdout.strip().split('\n')
+        mount_col = 8 if 'iused' in lines_df[0].lower() else 5
 
         # Parse df output (skip header)
         for line in lines_df[1:]:
-            parts = line.split()
-            if len(parts) >= 6:
+            parts = line.split(None, mount_col)
+            if len(parts) > mount_col:
                 device = parts[0]
                 size_str = parts[1]
                 free_space_str = parts[3]
-                mount_point = parts[5]
+                mount_point = parts[mount_col]
                 # file_system is not reliably available from df -h
                 file_system = 'Unknown'
 
