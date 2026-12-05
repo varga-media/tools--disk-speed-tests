@@ -97,17 +97,18 @@ DiskBenchApp.prototype.buildResultsSummary = function(results) {
 };
 
 DiskBenchApp.prototype.buildCliCommand = function(results) {
-    const diskPath = this.selectedDisk?.device || results.params?.disk_path || results.disk_path || '/tmp';
-    const selected = this.selectedTestType || results.diskbench_test_type || results.test_type || 'quick_max_speed';
+    const diskPath = this.selectedDisk?.device || results?.params?.disk_path || results?.disk_path || '/tmp';
+    const selected = this.selectedTestType || results?.diskbench_test_type || results?.test_type || 'quick_max_speed';
     const map = {
         'quick_max_speed': 'quick_max_mix', 'qlab_prores_422_show': 'prores_422_real',
         'qlab_prores_hq_show': 'prores_422_hq_real', 'thermal_maximum_analyser': 'thermal_maximum'
     };
     const diskbenchTest = map[selected] || selected;
-    const sizeGb = this.testSize || results.params?.size_gb || 10;
+    const sizeGb = this.testSize || results?.params?.size_gb || 10;
     const ts = new Date().toISOString().replace(/[:.]/g, '-');
     const outputFile = `/tmp/diskbench_${diskbenchTest}_${ts}.json`;
-    return `python diskbench/main.py --test ${diskbenchTest} --disk '${diskPath}' --size ${sizeGb} --output '${outputFile}' --json --progress`;
+    const shellQuote = (value) => `'${String(value).replace(/'/g, `'\\''`)}'`;
+    return `python diskbench/main.py --test ${diskbenchTest} --disk ${shellQuote(diskPath)} --size ${sizeGb} --output ${shellQuote(outputFile)} --json --progress`;
 };
 
 DiskBenchApp.prototype.copyCli = function() {
