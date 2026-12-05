@@ -127,8 +127,8 @@ DiskBenchApp.prototype._renderQLabTestAnalysis = function(results, title, requir
     document.getElementById('detailedMetrics').innerHTML = '';
 
     const readBW = (summary.total_read_bw || 0) / 1024;
-    const minBW = (summary.min_read_bw || readBW) / 1024;
-    const maxBW = (summary.max_read_bw || readBW) / 1024;
+    const minBW = summary.min_read_bw != null ? summary.min_read_bw / 1024 : readBW;
+    const maxBW = summary.max_read_bw != null ? summary.max_read_bw / 1024 : readBW;
     const avgLatency = summary.avg_read_latency || 0;
     const performanceTier = this.getQLabPerformanceTier(readBW, requiredBW);
 
