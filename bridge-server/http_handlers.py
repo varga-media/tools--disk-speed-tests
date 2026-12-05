@@ -1,8 +1,24 @@
 """HTTP request handler: CORS, JSON responses, routing, static file serving."""
-import json, logging, os, sys, socketserver
+import json, logging, os, re, sys, socketserver
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from validation import _sanitize_error, validate_disk_path, is_system_path
+
+_MAX_POST_BODY_BYTES = 1024 * 1024  # 1 MiB
+_LOCAL_ORIGIN_RE = re.compile(r'^http://(?:localhost|127\.0\.0\.1)(?::(\d{1,5}))?\Z')
+
+
+def _is_allowed_cors_origin(origin: str) -> bool:
+    """Return True only for exact http://localhost[:port] or http://127.0.0.1[:port] origins."""
+    match = _LOCAL_ORIGIN_RE.match(origin)
+    if not match:
+        return False
+    port_str = match.group(1)
+    if port_str is not None:
+        port = int(port_str)
+        if not (1 <= port <= 65535):
+            return False
+    return True
 
 class BridgeRequestHandler(BaseHTTPRequestHandler):
     """HTTP request handler for the bridge server."""
@@ -56,7 +72,25 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
         try:
             parsed_path = urlparse(self.path)
             path = parsed_path.path
-            length = int(self.headers.get('Content-Length', 0))
+            raw_lengths = (
+                self.headers.get_all('Content-Length')
+                if hasattr(self.headers, 'get_all')
+                else (
+                    [self.headers.get('Content-Length')]
+                    if self.headers.get('Content-Length') is not None
+                    else []
+                )
+            )
+            if not raw_lengths:
+                length = 0
+            elif len(raw_lengths) > 1 or not re.fullmatch(r'\d+', raw_lengths[0].strip()):
+                self._send_error(400, 'Invalid Content-Length header')
+                return
+            else:
+                length = int(raw_lengths[0].strip())
+            if length > _MAX_POST_BODY_BYTES:
+                self._send_error(413, 'Request body too large')
+                return
             body = self.rfile.read(length) if length > 0 else b''
 
             if path == '/api/test/start':
@@ -86,15 +120,11 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
     def _send_cors_headers(self):
         """Send CORS headers restricted to localhost origins (C-5)."""
         origin = self.headers.get('Origin', '')
-        if origin and (
-            origin.startswith('http://localhost:')
-            or origin.startswith('http://127.0.0.1:')
-            or origin == 'http://localhost'
-            or origin == 'http://127.0.0.1'
-        ):
+        if origin and _is_allowed_cors_origin(origin):
             self.send_header('Access-Control-Allow-Origin', origin)
         else:
             self.send_header('Access-Control-Allow-Origin', 'http://localhost')
+        self.send_header('Vary', 'Origin')
         self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
         self.send_header('Access-Control-Allow-Headers', 'Content-Type')
 
@@ -202,8 +232,11 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
     def _handle_start_test(self, body):
         try:
             data = json.loads(body.decode('utf-8'))
+            if not isinstance(data, dict):
+                self._send_error(400, 'JSON payload must be an object')
+                return
             self._send_json_response(self.bridge.start_test(data))
-        except json.JSONDecodeError:
+        except (UnicodeDecodeError, json.JSONDecodeError):
             self._send_error(400, 'Invalid JSON data')
         except Exception as e:
             self._send_error(500, _sanitize_error(e))
@@ -231,13 +264,19 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
     def _dispatch_post_action(self, body, action_map, label):
         try:
             data = json.loads(body.decode('utf-8'))
+            if not isinstance(data, dict):
+                self._send_error(400, 'JSON payload must be an object')
+                return
             action = data.get('action', '')
+            if not isinstance(action, str):
+                self._send_error(400, f'Invalid {label} action')
+                return
             handler = action_map.get(action)
             if handler:
                 self._send_json_response(handler())
             else:
                 self._send_error(400, f'Unknown {label} action: {action}')
-        except json.JSONDecodeError:
+        except (UnicodeDecodeError, json.JSONDecodeError):
             self._send_error(400, 'Invalid JSON data')
         except Exception as e:
             self._send_error(500, _sanitize_error(e))
@@ -261,8 +300,11 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
         else:
             web_gui_dir = os.path.realpath(
                 os.path.join(os.path.dirname(__file__), '..', 'web-gui'))
+        if '\x00' in file_path:
+            self._send_error(403, 'Forbidden')
+            return
         full = os.path.realpath(os.path.join(web_gui_dir, file_path))
-        if not full.startswith(web_gui_dir + os.sep) and full != web_gui_dir:
+        if not full.startswith(web_gui_dir + os.sep) or os.path.isdir(full):
             self._send_error(403, 'Forbidden')
             return
         ct_map = {'.css': 'text/css', '.js': 'application/javascript', '.html': 'text/html'}
