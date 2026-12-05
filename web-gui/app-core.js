@@ -278,6 +278,7 @@ class DiskBenchApp {
     }
 
     getQLabPerformanceTier(currentBW, requiredBW) {
+        if (typeof currentBW !== 'number' || !Number.isFinite(currentBW) || currentBW < 0 || typeof requiredBW !== 'number' || !Number.isFinite(requiredBW) || requiredBW <= 0) return { tier: 'BASIC', message: '❌ Poor for QLab', class: 'danger' };
         if (currentBW >= requiredBW * 1.2) return { tier: 'FLAGSHIP', message: '✅ Excellent for QLab', class: 'excellent' };
         if (currentBW >= requiredBW * 1.05) return { tier: 'PROFESSIONAL', message: '✅ Good for QLab', class: 'good' };
         if (currentBW >= requiredBW) return { tier: 'STANDARD', message: '⚠️ Fair for QLab', class: 'warning' };
