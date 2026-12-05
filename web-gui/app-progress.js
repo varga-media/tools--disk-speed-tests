@@ -59,21 +59,31 @@ DiskBenchApp.prototype.updateProgressTiming = function(elapsed, remaining, total
 DiskBenchApp.prototype.updateRealtimeMetrics = function(metrics) {
     if (!metrics) return;
 
+    const toMetric = (v) => {
+        const n = typeof v === 'number' ? v : Number.parseFloat(v);
+        return Number.isFinite(n) ? n : 0;
+    };
+
+    const readMbps = toMetric(metrics.read_mbps);
+    const writeMbps = toMetric(metrics.write_mbps);
+    const iops = toMetric(metrics.iops);
+    const latencyMs = toMetric(metrics.latency_ms);
+
     const readEl = document.getElementById('currentReadSpeed');
     const writeEl = document.getElementById('currentWriteSpeed');
     const iopsEl = document.getElementById('currentIOPS');
     const latEl = document.getElementById('currentLatency');
 
-    if (readEl) readEl.textContent = `${(metrics.read_mbps || 0).toFixed(1)} MB/s`;
-    if (writeEl) writeEl.textContent = `${(metrics.write_mbps || 0).toFixed(1)} MB/s`;
-    if (iopsEl) iopsEl.textContent = Math.round(metrics.iops || 0).toLocaleString();
-    if (latEl) latEl.textContent = `${(metrics.latency_ms || 0).toFixed(2)} ms`;
+    if (readEl) readEl.textContent = `${readMbps.toFixed(1)} MB/s`;
+    if (writeEl) writeEl.textContent = `${writeMbps.toFixed(1)} MB/s`;
+    if (iopsEl) iopsEl.textContent = Math.round(iops).toLocaleString();
+    if (latEl) latEl.textContent = `${latencyMs.toFixed(2)} ms`;
 
     if (this.bandwidthChart) {
         const timestamp = new Date().toLocaleTimeString();
         this.bandwidthChart.data.labels.push(timestamp);
-        this.bandwidthChart.data.datasets[0].data.push(metrics.read_mbps || 0);
-        this.bandwidthChart.data.datasets[1].data.push(metrics.write_mbps || 0);
+        this.bandwidthChart.data.datasets[0].data.push(readMbps);
+        this.bandwidthChart.data.datasets[1].data.push(writeMbps);
 
         if (this.bandwidthChart.data.labels.length > 60) {
             this.bandwidthChart.data.labels.shift();
