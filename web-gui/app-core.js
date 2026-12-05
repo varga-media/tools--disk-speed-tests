@@ -294,6 +294,7 @@ class DiskBenchApp {
     }
 
     sanitizeForFileName(name) {
-        return (name || 'unknown').replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/_+/g, '_').replace(/^_+|_+$/g, '');
+        const cleaned = (typeof name === 'string' ? name : '').replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/_+/g, '_').replace(/^_+|_+$/g, '');
+        return cleaned || 'unknown';
     }
 }
