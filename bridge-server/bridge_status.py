@@ -106,7 +106,7 @@ class BridgeStatusMixin:
     def get_current_test(self):
         """Get the currently running or disconnected test, if any."""
         for test_id, test_info in self.running_tests.items():
-            if isinstance(test_info, dict) and test_info.get('status') in ['running', 'disconnected']:
+            if isinstance(test_info, dict) and test_info.get('status') in ['starting', 'running', 'disconnected']:
                 return {
                     'success': True,
                     'test_running': True,
@@ -134,7 +134,12 @@ class BridgeStatusMixin:
             except ValueError:
                 elapsed = 0.0
             test_type = test_info.get('diskbench_test_type', 'quick_max_speed')
-            estimated_duration = self._estimate_duration(test_type)
+            stored_duration = test_info.get('estimated_duration')
+            estimated_duration = (
+                stored_duration
+                if type(stored_duration) is int and stored_duration > 0
+                else self._estimate_duration(test_type)
+            )
             progress = min(95, (elapsed / estimated_duration) * 100)
             remaining_time = max(0, estimated_duration - elapsed)
             test_info.update({
