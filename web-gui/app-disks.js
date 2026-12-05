@@ -75,15 +75,11 @@ DiskBenchApp.prototype.renderDiskList = function(disks) {
 DiskBenchApp.prototype.selectDisk = function(diskPath, diskInfo) {
     this.selectedDisk = diskInfo;
     document.querySelectorAll('.disk-item').forEach(item => {
-        item.classList.remove('selected');
-        item.querySelector('input[type="radio"]').checked = false;
+        const isMatch = item.dataset?.diskPath === diskPath;
+        if (isMatch) item.classList.add('selected');
+        else item.classList.remove('selected');
+        item.querySelector('input[type="radio"]').checked = isMatch;
     });
-
-    const selectedItem = document.querySelector(`[data-disk-path="${diskPath}"]`);
-    if (selectedItem) {
-        selectedItem.classList.add('selected');
-        selectedItem.querySelector('input[type="radio"]').checked = true;
-    }
 
     const aliasInput = document.getElementById('diskAliasInput');
     const saveAliasBtn = document.getElementById('saveDiskAlias');
