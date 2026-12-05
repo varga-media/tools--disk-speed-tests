@@ -94,6 +94,10 @@ class TestControlMixin:
 
             from diskbench.core.qlab_patterns import QLabTestPatterns
             qlab_patterns = QLabTestPatterns()
+            valid_pattern_ids = {
+                k.value if hasattr(k, 'value') else str(k)
+                for k in qlab_patterns.patterns.keys()
+            }
 
             diskbench_test_type = None
             custom_config_file = None
@@ -122,14 +126,10 @@ class TestControlMixin:
                     }
             elif isinstance(requested, str) and requested in mapping:
                 diskbench_test_type = mapping[requested]
-            elif isinstance(requested, str) and requested in qlab_patterns.patterns:
+            elif isinstance(requested, str) and requested in valid_pattern_ids:
                 diskbench_test_type = requested
             else:
-                valid = sorted({
-                    *(str(k.value if hasattr(k, 'value') else k) for k in mapping.keys()),
-                    *(str(k.value if hasattr(k, 'value') else k) for k in qlab_patterns.patterns.keys()),
-                    'custom',
-                })
+                valid = sorted({*mapping.keys(), *valid_pattern_ids, 'custom'})
                 valid_str = "', '".join(valid)
                 return {
                     'success': False,
