@@ -108,12 +108,14 @@ DiskBenchApp.prototype.pollTestStatus = async function(testId) {
                 this.schedulePoll(testId);
             } else if (testInfo.status === 'completed') {
                 const finalResults = await this.callBridgeAPI(`/api/test/${testId}`);
-                if (finalResults.success && finalResults.test_info) {
+                if (finalResults && finalResults.success && finalResults.test_info) {
                     this.testResults = finalResults.test_info;
                     this.showResults(this.testResults);
                     this.updateProgress(100, 'Test completed!');
                     this.isTestRunning = false;
                     this.updateUI();
+                } else {
+                    this.handleTestStopped((finalResults && finalResults.error) || 'Failed to load final test results');
                 }
             } else if (['failed', 'timeout', 'stopped', 'disconnected', 'unknown'].includes(testInfo.status)) {
                 this.handleTestStopped(`Test ended: ${testInfo.status}`);
