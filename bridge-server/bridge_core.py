@@ -5,11 +5,15 @@ and simple delegating commands (list_disks, validate, version, etc.).
 import json
 import logging
 import os
+import stat
 import subprocess
 import sys
+import tempfile
 from datetime import datetime
 from threading import Lock
 from typing import Dict, Any, Optional
+
+_MAX_STATE_BYTES = 1024 * 1024
 
 
 class DiskBenchBridgeCore:
@@ -74,34 +78,54 @@ class DiskBenchBridgeCore:
     def _load_persistent_state(self):
         """Load persistent test state from disk."""
         try:
-            if os.path.exists(self.state_file):
-                with open(self.state_file, 'r') as f:
-                    state_data = json.load(f)
-                self.running_tests = state_data.get('running_tests', {})
-                for test_id, test_info in self.running_tests.items():
-                    if test_info.get('status') == 'running':
-                        test_info['status'] = 'disconnected'
-                        test_info['disconnected_time'] = datetime.now().isoformat()
-                self.logger.info(
-                    f"Loaded persistent state: {len(self.running_tests)} tests"
-                )
-                self._save_persistent_state()
-            else:
+            flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0)
+            try:
+                fd = os.open(self.state_file, flags)
+            except FileNotFoundError:
                 self.logger.info("No persistent state file found - starting fresh")
+                return
+            try:
+                info = os.fstat(fd)
+                if not stat.S_ISREG(info.st_mode) or info.st_size > _MAX_STATE_BYTES:
+                    raise ValueError("Invalid persistent state file")
+                with os.fdopen(fd, 'rb', closefd=False) as f:
+                    state_data = json.loads(f.read(_MAX_STATE_BYTES + 1).decode('utf-8'))
+            finally:
+                os.close(fd)
+            raw_tests = state_data.get('running_tests', {})
+            self.running_tests = {
+                tid: test_info
+                for tid, test_info in raw_tests.items()
+                if isinstance(test_info, dict)
+            }
+            for test_id, test_info in self.running_tests.items():
+                if test_info.get('status') == 'running':
+                    test_info['status'] = 'disconnected'
+                    test_info['disconnected_time'] = datetime.now().isoformat()
+            self.logger.info(
+                f"Loaded persistent state: {len(self.running_tests)} tests"
+            )
+            self._save_persistent_state()
         except Exception as e:
             self.logger.error(f"Failed to load persistent state: {e}")
             self.running_tests = {}
 
     def _save_persistent_state(self):
-        """Save current test state to disk."""
+        """Save current test state to disk atomically without following symlinks."""
         try:
+            if os.path.islink(self.state_file):
+                raise OSError("Refusing to overwrite symlink state file")
             state_data = {
                 'running_tests': self.running_tests,
                 'last_updated': datetime.now().isoformat(),
             }
-            os.makedirs(os.path.dirname(self.state_file), exist_ok=True)
-            with open(self.state_file, 'w') as f:
-                json.dump(state_data, f, indent=2)
+            payload = json.dumps(state_data, indent=2)
+            state_dir = os.path.dirname(self.state_file) or '.'
+            os.makedirs(state_dir, exist_ok=True)
+            fd, tmp_path = tempfile.mkstemp(prefix='.bridge_state_', suffix='.tmp', dir=state_dir)
+            with os.fdopen(fd, 'w', encoding='utf-8') as f:
+                f.write(payload)
+            os.replace(tmp_path, self.state_file)
         except Exception as e:
             self.logger.error(f"Failed to save persistent state: {e}")
 
@@ -153,45 +177,16 @@ class DiskBenchBridgeCore:
     def _extract_json_from_output(self, output: str) -> str:
         """Extract JSON from mixed output (logs + JSON)."""
         try:
-            stripped = output.strip()
-            if stripped.startswith('{') and stripped.endswith('}'):
+            if not isinstance(output, str):
+                return ''
+            decoder = json.JSONDecoder()
+            idx = output.find('{')
+            while idx != -1:
                 try:
-                    json.loads(stripped)
-                    return stripped
+                    _, end = decoder.raw_decode(output, idx)
+                    return output[idx:end]
                 except json.JSONDecodeError:
-                    pass
-
-            start_idx = output.find('{')
-            end_idx = output.rfind('}')
-            if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
-                candidate = output[start_idx:end_idx + 1]
-                try:
-                    json.loads(candidate)
-                    return candidate
-                except json.JSONDecodeError:
-                    pass
-
-            lines = output.split('\n')
-            json_lines = []
-            brace_count = 0
-            in_json = False
-            for line in lines:
-                if not in_json and '{' in line.strip():
-                    brace_idx = line.find('{')
-                    if brace_idx != -1:
-                        in_json = True
-                        line = line[brace_idx:]
-                        brace_count = 0
-                if in_json:
-                    json_lines.append(line)
-                    brace_count += line.count('{') - line.count('}')
-                    if brace_count == 0:
-                        candidate = '\n'.join(json_lines)
-                        try:
-                            json.loads(candidate)
-                            return candidate
-                        except json.JSONDecodeError:
-                            pass
+                    idx = output.find('{', idx + 1)
             return output
         except Exception as e:
             self.logger.warning(f"Failed to extract JSON from output: {e}")
