@@ -14,14 +14,17 @@ class BridgeStatusMixin:
         try:
             background_tests = []
             for test_id, test_info in self.running_tests.items():
+                if not isinstance(test_info, dict):
+                    continue
                 if test_info.get('status') in ['disconnected', 'unknown']:
+                    params = test_info.get('params')
                     background_tests.append({
                         'test_id': test_id,
                         'status': test_info.get('status'),
                         'start_time': test_info.get('start_time'),
                         'disconnected_time': test_info.get('disconnected_time'),
                         'test_type': test_info.get('diskbench_test_type'),
-                        'disk_path': test_info.get('params', {}).get('disk_path'),
+                        'disk_path': params.get('disk_path') if isinstance(params, dict) else None,
                         'error': test_info.get('error'),
                     })
             return {
@@ -35,6 +38,8 @@ class BridgeStatusMixin:
     def cleanup_background_test(self, test_id: str) -> Dict[str, Any]:
         """Clean up a specific background/disconnected test."""
         try:
+            if not isinstance(test_id, str) or not test_id:
+                return {'success': False, 'error': 'Invalid test_id'}
             if test_id not in self.running_tests:
                 return {'success': False, 'error': 'Test not found'}
             test_info = self.running_tests[test_id]
@@ -65,7 +70,7 @@ class BridgeStatusMixin:
         try:
             background_test_ids = [
                 tid for tid, info in self.running_tests.items()
-                if info.get('status') in ['disconnected', 'unknown']
+                if isinstance(info, dict) and info.get('status') in ['disconnected', 'unknown']
             ]
             if not background_test_ids:
                 return {
@@ -101,7 +106,7 @@ class BridgeStatusMixin:
     def get_current_test(self):
         """Get the currently running or disconnected test, if any."""
         for test_id, test_info in self.running_tests.items():
-            if test_info.get('status') in ['running', 'disconnected']:
+            if isinstance(test_info, dict) and test_info.get('status') in ['running', 'disconnected']:
                 return {
                     'success': True,
                     'test_running': True,
@@ -111,15 +116,23 @@ class BridgeStatusMixin:
 
     def get_test_status(self, test_id):
         """Get enhanced status of a running test with QLab metrics."""
-        if test_id not in self.running_tests:
+        if not isinstance(test_id, str) or test_id not in self.running_tests:
             return {'success': False, 'error': 'Test not found'}
 
-        test_info = self.running_tests[test_id].copy()
-        if test_info['status'] == 'running':
-            elapsed = (
-                datetime.now()
-                - datetime.fromisoformat(test_info['start_time'])
-            ).total_seconds()
+        raw_info = self.running_tests[test_id]
+        if not isinstance(raw_info, dict):
+            return {'success': False, 'error': 'Corrupted test state'}
+
+        test_info = raw_info.copy()
+        if test_info.get('status') == 'running':
+            start_raw = test_info.get('start_time')
+            try:
+                elapsed = max(
+                    0.0,
+                    (datetime.now() - datetime.fromisoformat(start_raw)).total_seconds(),
+                ) if isinstance(start_raw, str) else 0.0
+            except ValueError:
+                elapsed = 0.0
             test_type = test_info.get('diskbench_test_type', 'quick_max_speed')
             estimated_duration = self._estimate_duration(test_type)
             progress = min(95, (elapsed / estimated_duration) * 100)
@@ -140,6 +153,8 @@ class BridgeStatusMixin:
 
     @staticmethod
     def _estimate_duration(test_type: str) -> int:
+        if not isinstance(test_type, str):
+            return 60
         durations = {
             'qlab_prores_422_show': 9300,
             'qlab_prores_hq_show': 9300,
@@ -150,6 +165,8 @@ class BridgeStatusMixin:
 
     def _get_live_test_metrics(self, test_id, test_type, elapsed):
         """Get live performance metrics with status messages."""
+        if not isinstance(test_type, str):
+            test_type = ''
         if test_type == 'quick_max_speed':
             return {
                 'status': 'measuring_max_read_speed',
@@ -206,8 +223,10 @@ class BridgeStatusMixin:
             'quick_max_mix': {'min_throughput': 300, 'name': 'Basic'},
             'thermal_maximum': {'min_throughput': 400, 'name': 'Thermal Maximum'},
         }
-        requirement = qlab_requirements.get(
-            test_type, qlab_requirements['quick_max_mix']
+        requirement = (
+            qlab_requirements.get(test_type, qlab_requirements['quick_max_mix'])
+            if isinstance(test_type, str)
+            else qlab_requirements['quick_max_mix']
         )
         return {
             'status': 'pending',
