@@ -15,6 +15,9 @@ class TestControlMixin:
             return self._start_test(test_params)
 
     def _start_test(self, test_params: Dict[str, Any]) -> Dict[str, Any]:
+        if not isinstance(test_params, dict):
+            return {'success': False, 'error': 'test_params must be a dictionary'}
+
         try:
             self._verify_fio()
         except OSError as e:
@@ -96,7 +99,7 @@ class TestControlMixin:
             custom_config_file = None
             estimated_duration = 60
 
-            if requested == 'custom':
+            if isinstance(requested, str) and requested == 'custom':
                 custom_params = test_params.get('custom_params', {})
                 try:
                     _validate_custom_fio_params(custom_params)
@@ -117,16 +120,16 @@ class TestControlMixin:
                         'success': False,
                         'error': "Failed to generate custom config",
                     }
-            elif requested in mapping:
+            elif isinstance(requested, str) and requested in mapping:
                 diskbench_test_type = mapping[requested]
-            elif requested in qlab_patterns.patterns:
+            elif isinstance(requested, str) and requested in qlab_patterns.patterns:
                 diskbench_test_type = requested
             else:
-                valid = sorted(
-                    list(mapping.keys())
-                    + list(qlab_patterns.patterns.keys())
-                    + ['custom']
-                )
+                valid = sorted({
+                    *(str(k.value if hasattr(k, 'value') else k) for k in mapping.keys()),
+                    *(str(k.value if hasattr(k, 'value') else k) for k in qlab_patterns.patterns.keys()),
+                    'custom',
+                })
                 valid_str = "', '".join(valid)
                 return {
                     'success': False,
@@ -177,7 +180,17 @@ class TestControlMixin:
                 args=(test_id, args, estimated_duration),
             )
             thread.daemon = True
-            thread.start()
+            try:
+                thread.start()
+            except Exception:
+                self.running_tests.pop(test_id, None)
+                for path_to_clean in (output_file, custom_config_file):
+                    if path_to_clean:
+                        try:
+                            os.unlink(path_to_clean)
+                        except OSError:
+                            pass
+                raise
 
             return {
                 'success': True,
@@ -193,7 +206,7 @@ class TestControlMixin:
     def stop_test(self, test_id: str) -> Dict[str, Any]:
         """Stop a running test and cleanup processes."""
         try:
-            if test_id not in self.running_tests:
+            if not isinstance(test_id, str) or test_id not in self.running_tests:
                 return {'success': False, 'error': 'Test not found'}
             test_info = self.running_tests[test_id]
             if test_info.get('status') not in ['running', 'starting']:
@@ -208,29 +221,41 @@ class TestControlMixin:
             process_killed = False
             if test_id in self.running_processes:
                 process = self.running_processes[test_id]
-                self.logger.info(
-                    f"Stopping test {test_id} "
-                    f"(PID: {process.pid}, PGID: {os.getpgid(process.pid)})"
-                )
-                try:
-                    os.killpg(os.getpgid(process.pid), signal.SIGTERM)
-                    time.sleep(2)
-                    os.killpg(os.getpgid(process.pid), 0)
-                    os.killpg(os.getpgid(process.pid), signal.SIGKILL)
-                    self.logger.info(
-                        f"Force-killed process group for test {test_id}"
+                pid = getattr(process, 'pid', None)
+                if type(pid) is not int or pid <= 0 or pid == os.getpid():
+                    self.logger.warning(
+                        f"Refusing to signal unsafe PID {pid!r} for test {test_id}"
                     )
-                    process_killed = True
-                except (ProcessLookupError, OSError):
-                    self.logger.info(
-                        f"Process group for test {test_id} terminated gracefully."
-                    )
-                    process_killed = True
-                except Exception as e:
-                    self.logger.error(
-                        f"Error stopping process group for {test_id}: {e}"
-                    )
-                del self.running_processes[test_id]
+                else:
+                    try:
+                        pgid = os.getpgid(pid)
+                        own_pgid = os.getpgrp()
+                        if type(pgid) is not int or pgid <= 0 or pgid == own_pgid:
+                            self.logger.warning(
+                                f"Refusing to signal unsafe or own PGID {pgid!r} for test {test_id}"
+                            )
+                        else:
+                            self.logger.info(
+                                f"Stopping test {test_id} (PID: {pid}, PGID: {pgid})"
+                            )
+                            os.killpg(pgid, signal.SIGTERM)
+                            time.sleep(2)
+                            os.killpg(pgid, 0)
+                            os.killpg(pgid, signal.SIGKILL)
+                            self.logger.info(
+                                f"Force-killed process group for test {test_id}"
+                            )
+                            process_killed = True
+                    except (ProcessLookupError, OSError):
+                        self.logger.info(
+                            f"Process group for test {test_id} terminated gracefully."
+                        )
+                        process_killed = True
+                    except Exception as e:
+                        self.logger.error(
+                            f"Error stopping process group for {test_id}: {e}"
+                        )
+                self.running_processes.pop(test_id, None)
 
             self.logger.info(f"Running FIO cleanup for test {test_id}...")
             killed_pids = self.cleanup_fio_processes(test_id)
@@ -250,14 +275,14 @@ class TestControlMixin:
                     'killed_pids': killed_pids}
         except Exception as e:
             self.logger.error(f"Exception stopping test {test_id}: {e}")
-            return {'success': False, 'error': str(e)}
+            return {'success': False, 'error': _sanitize_error(e)}
 
     def stop_all_tests(self) -> Dict[str, Any]:
         """Stop all running tests and cleanup processes."""
         try:
             running_ids = [
                 tid for tid, info in self.running_tests.items()
-                if info.get('status') == 'running'
+                if info.get('status') in ('starting', 'running')
             ]
             if not running_ids:
                 self.logger.info(
@@ -313,4 +338,4 @@ class TestControlMixin:
             }
         except Exception as e:
             self.logger.error(f"Exception stopping all tests: {e}")
-            return {'success': False, 'error': str(e)}
+            return {'success': False, 'error': _sanitize_error(e)}
