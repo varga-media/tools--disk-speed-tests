@@ -11,12 +11,56 @@ from diskbench.utils.reporting import benchmark_fio_report, decode_report
 class ProcessManagerMixin:
     """Subprocess execution and FIO process lifecycle."""
 
+    _ALLOWED_FIO_BINARIES = frozenset({'fio', 'fio-noshm'})
+
+    @staticmethod
+    def _is_valid_pid(pid: Any) -> bool:
+        """Return True iff *pid* is a positive integer (excluding booleans)."""
+        return type(pid) is int and pid > 0
+
+    @staticmethod
+    def _is_safe_kill_pid(pid: Any) -> bool:
+        """Return True iff *pid* is a positive integer other than this process."""
+        return type(pid) is int and pid > 0 and pid != os.getpid()
+
+    @staticmethod
+    def _extract_ps_command(parts: List[str]) -> Optional[tuple]:
+        """Extract ``(executable, args)`` from a ``ps aux`` or compact ``ps`` row."""
+        if len(parts) >= 11 and parts[4].isdigit() and parts[5].isdigit():
+            return parts[10], parts[11:]
+        for idx in range(2, len(parts)):
+            token = parts[idx]
+            try:
+                float(token)
+                continue
+            except ValueError:
+                return token, parts[idx + 1:]
+        return None
+
     def execute_diskbench_command(self, args: List[str],
             estimated_duration: int = 0,
             log_callback: Optional[Any] = None) -> Dict[str, Any]:
         """Execute a diskbench command and return the result."""
+        if (
+            not isinstance(args, (list, tuple))
+            or not all(isinstance(arg, str) and '\x00' not in arg for arg in args)
+        ):
+            error_msg = 'Invalid command arguments: expected list of NUL-free strings'
+            if log_callback:
+                log_callback('error', error_msg)
+            self.logger.error(error_msg)
+            return {'success': False, 'error': error_msg, 'command': ''}
+        if type(estimated_duration) is not int or estimated_duration < 0:
+            error_msg = 'Invalid estimated_duration: expected non-negative integer'
+            if log_callback:
+                log_callback('error', error_msg)
+            self.logger.error(error_msg)
+            return {'success': False, 'error': error_msg, 'command': ''}
+
+        cmd: List[str] = []
+        cmd_str = ''
         try:
-            cmd = [sys.executable, 'main.py'] + args
+            cmd = [sys.executable, 'main.py'] + list(args)
             if estimated_duration > 0 and '--estimated-duration' not in args:
                 cmd.extend(['--estimated-duration', str(estimated_duration)])
             cmd_str = ' '.join(cmd)
@@ -66,7 +110,7 @@ class ProcessManagerMixin:
                 log_callback('error', error_msg)
             self.logger.error(error_msg)
             return {'success': False, 'error': error_msg,
-                    'command': cmd_str if 'cmd_str' in locals() else str(cmd)}
+                    'command': cmd_str or str(cmd)}
 
     # ----- FIO orphan cleanup -----
     def cleanup_fio_processes(self, test_id: Optional[str] = None) -> List[int]:
@@ -117,8 +161,14 @@ class ProcessManagerMixin:
                               process: subprocess.Popen) -> List[int]:
         """Terminate a tracked subprocess.Popen and remove it from the
         registry.  Returns a list containing the PID if it was killed."""
-        pid = process.pid
+        pid = getattr(process, 'pid', None)
         result: List[int] = []
+        if not self._is_safe_kill_pid(pid):
+            self.logger.warning(
+                f"Refusing to signal unsafe tracked PID {pid!r} for {test_id}"
+            )
+            self.running_processes.pop(test_id, None)
+            return result
         try:
             # Check whether the process is still alive
             os.kill(pid, 0)
@@ -144,15 +194,20 @@ class ProcessManagerMixin:
     @staticmethod
     def _pid_alive(pid: int) -> bool:
         """Return True if *pid* is still running."""
+        if not ProcessManagerMixin._is_valid_pid(pid):
+            return False
         try:
             os.kill(pid, 0)
             return True
-        except (ProcessLookupError, PermissionError):
+        except (ProcessLookupError, PermissionError, OSError):
             return False
 
     def _kill_pid(self, pid: int, label: str = "FIO") -> List[int]:
         """Send SIGTERM, wait briefly, escalate to SIGKILL if needed.
         Returns ``[pid]`` on success or ``[]`` on failure."""
+        if not self._is_safe_kill_pid(pid):
+            self.logger.warning(f"Refusing to kill unsafe {label} PID {pid!r}")
+            return []
         try:
             os.kill(pid, 15)  # SIGTERM
             time.sleep(2)
@@ -168,13 +223,16 @@ class ProcessManagerMixin:
         except PermissionError:
             self.logger.warning(f"Permission denied killing {label} PID {pid}")
             return []
+        except OSError as e:
+            self.logger.warning(f"OS error killing {label} PID {pid}: {e}")
+            return []
 
     def _find_orphan_fio_pids(self) -> List[int]:
         """Use ``ps aux`` as a fallback to discover FIO processes that are
         not tracked in ``self.running_processes``."""
         tracked_pids = {
             p.pid for p in self.running_processes.values()
-            if p is not None
+            if p is not None and self._is_valid_pid(getattr(p, 'pid', None))
         }
         try:
             result = subprocess.run(
@@ -190,18 +248,29 @@ class ProcessManagerMixin:
             'diskbench-test_', '/tmp/diskbench-', 'diskbench_', 'fio_config.ini',
         )
         orphans: List[int] = []
+        seen_orphans = set()
         for line in result.stdout.split('\n'):
-            if 'fio' not in line or not any(m in line for m in markers):
-                continue
             parts = line.split()
-            if len(parts) < 2:
+            if len(parts) < 4:
                 continue
             try:
                 pid = int(parts[1])
             except ValueError:
                 continue
-            if pid in tracked_pids:
-                continue  # will be handled via primary path
+            if not self._is_safe_kill_pid(pid):
+                continue
+            if pid in tracked_pids or pid in seen_orphans:
+                continue  # already tracked or already collected
+            parsed_cmd = self._extract_ps_command(parts)
+            if parsed_cmd is None:
+                continue
+            cmd_token, cmd_args = parsed_cmd
+            if os.path.basename(cmd_token) not in self._ALLOWED_FIO_BINARIES:
+                continue
+            args_str = ' '.join(cmd_args)
+            if not any(m in args_str for m in markers):
+                continue
+            seen_orphans.add(pid)
             self.logger.info(f"Found untracked orphan FIO process: PID {pid}")
             orphans.append(pid)
         return orphans
