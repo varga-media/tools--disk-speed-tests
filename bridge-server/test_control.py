@@ -116,7 +116,8 @@ class TestControlMixin:
                     custom_config_file = self._generate_custom_fio_config(
                         custom_params
                     )
-                    estimated_duration = int(custom_params.get('duration', 60))
+                    raw_duration = custom_params.get('duration')
+                    estimated_duration = int(raw_duration) if raw_duration is not None else 60
                     diskbench_test_type = 'custom'
                 except Exception as e:
                     self.logger.error(f"Custom config generation failed: {e}")
