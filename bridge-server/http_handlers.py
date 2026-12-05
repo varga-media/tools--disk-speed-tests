@@ -114,6 +114,7 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
             self._send_error(500, _sanitize_error(e))
 
     def do_OPTIONS(self):
+        self.send_response(204)
         self._send_cors_headers()
         self.end_headers()
 
