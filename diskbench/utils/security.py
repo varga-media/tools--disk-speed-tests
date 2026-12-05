@@ -49,15 +49,15 @@ def validate_disk_path(disk_path: str) -> bool:
     Returns:
         bool: True if path is valid and accessible
     """
-    if not disk_path or not isinstance(disk_path, str):
+    if not disk_path or not isinstance(disk_path, str) or '\x00' in disk_path:
+        return False
+
+    # Check for path traversal attempts before abspath collapses '..' or '~'
+    if '..' in Path(disk_path).parts or disk_path.startswith('~'):
         return False
 
     # Normalize path
     disk_path = os.path.abspath(disk_path)
-
-    # Check for path traversal attempts
-    if '..' in disk_path or disk_path.startswith('~'):
-        return False
 
     # Allow /dev/disk* paths (raw devices)
     if disk_path.startswith('/dev/disk'):
@@ -91,6 +91,9 @@ def sanitize_filename(filename: str) -> str:
     if not filename or not isinstance(filename, str):
         return "output"
 
+    # Strip ASCII control characters (including NUL, CR, LF)
+    filename = re.sub(r'[\x00-\x1f\x7f]', '', filename)
+
     # Remove path components
     filename = os.path.basename(filename)
 
@@ -107,7 +110,10 @@ def sanitize_filename(filename: str) -> str:
     # Limit length
     if len(filename) > 255:
         name, ext = os.path.splitext(filename)
-        filename = name[:250] + ext
+        if len(ext) >= 255:
+            filename = filename[:255]
+        else:
+            filename = name[: 255 - len(ext)] + ext
 
     return filename
 
@@ -125,41 +131,67 @@ def validate_fio_parameters(fio_args: List[str]) -> List[str]:
     if not fio_args or not isinstance(fio_args, list):
         return []
 
-    # Dangerous FIO options that should be blocked
-    dangerous_options = {
-        '--exec-prerun', '--exec-postrun',  # Command execution
-        '--external',                        # External programs
-        '--server',                         # Network server mode
-        '--client',                         # Network client mode
-        '--remote',                         # Remote execution
-        '--trigger',                        # Trigger commands
-        '--trigger-file',                   # Trigger file commands
+    # Dangerous FIO option names (normalized to lowercase with hyphens)
+    dangerous_option_names = {
+        'exec-prerun', 'exec-postrun',  # Command execution
+        'external',                      # External programs
+        'server',                        # Network server mode
+        'client',                        # Network client mode
+        'remote',                        # Remote execution
+        'trigger',                       # Trigger commands
+        'trigger-file',                  # Trigger file commands
+        'trigger-cmd',                   # Trigger commands
+        'trigger-remote',                # Remote trigger commands
     }
 
-    # Dangerous patterns
-    dangerous_patterns = [
-        r'--exec.*=.*',                     # Any exec parameter
-        r'--.*script.*=.*',                 # Script execution
-        r'--.*command.*=.*',                # Command execution
-    ]
+    # Dangerous normalized option-name patterns
+    dangerous_name_patterns = (
+        r'^exec.*',                      # Any exec parameter
+        r'^.*script.*$',                 # Script execution
+        r'^.*command.*$',                # Command execution
+    )
 
     filtered_args = []
+    skip_next = False
 
-    for arg in fio_args:
+    for idx, arg in enumerate(fio_args):
+        if skip_next:
+            skip_next = False
+            continue
+
         if not isinstance(arg, str):
             continue
 
-        # Check against dangerous options
-        if any(arg.startswith(opt) for opt in dangerous_options):
-            continue
-
-        # Check against dangerous patterns
-        if any(re.match(pattern, arg, re.IGNORECASE) for pattern in dangerous_patterns):
+        # Reject control characters (including CR, LF, NUL)
+        if any(ord(ch) < 0x20 or ord(ch) == 0x7f for ch in arg):
             continue
 
         # Check for shell injection attempts
         if any(char in arg for char in ['`', '$', '|', '&', ';', '>', '<']):
             continue
+
+        if arg.startswith('--'):
+            raw_opt, sep, opt_val = arg[2:].partition('=')
+            norm_opt = raw_opt.lower().replace('_', '-')
+
+            if norm_opt in dangerous_option_names or any(
+                re.match(pattern, norm_opt) for pattern in dangerous_name_patterns
+            ):
+                if not sep and idx + 1 < len(fio_args):
+                    nxt = fio_args[idx + 1]
+                    if isinstance(nxt, str) and not nxt.startswith('-'):
+                        skip_next = True
+                continue
+
+            # Block external dynamic shared-library ioengine (code execution)
+            if norm_opt == 'ioengine':
+                if sep and opt_val.lower().startswith('external'):
+                    continue
+                if not sep and idx + 1 < len(fio_args):
+                    nxt = fio_args[idx + 1]
+                    if isinstance(nxt, str) and nxt.lower().startswith('external'):
+                        skip_next = True
+                        continue
 
         filtered_args.append(arg)
 
@@ -178,15 +210,15 @@ def validate_file_path(file_path: str, must_exist: bool = False, must_be_writabl
     Returns:
         bool: True if path is valid
     """
-    if not file_path or not isinstance(file_path, str):
+    if not file_path or not isinstance(file_path, str) or '\x00' in file_path:
+        return False
+
+    # Check for path traversal before abspath collapses '..' or '~'
+    if '..' in Path(file_path).parts or file_path.startswith('~'):
         return False
 
     # Normalize path
     file_path = os.path.abspath(file_path)
-
-    # Check for path traversal
-    if '..' in file_path or file_path.startswith('~'):
-        return False
 
     # Check existence requirement
     if must_exist and not os.path.exists(file_path):
@@ -262,6 +294,9 @@ def is_system_path(path: str) -> bool:
     Returns:
         bool: True if path is a system path
     """
+    if not isinstance(path, str) or not path or '\x00' in path:
+        return True
+
     path = os.path.realpath(path)
 
     system_paths = [
