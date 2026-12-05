@@ -20,14 +20,22 @@ Thresholds (raised minima):
 import argparse
 import json
 import math
+import os
 from pathlib import Path
+import stat
 import sys
 from typing import Dict, Any, Tuple
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from diskbench.utils.reporting import benchmark_fio_report, decode_report, save_results, validate_fio_jobs
+from diskbench.utils.reporting import (
+    _MAX_REPORT_BYTES,
+    benchmark_fio_report,
+    decode_report,
+    save_results,
+    validate_fio_jobs,
+)
 
 THRESHOLDS = {
     "quick_max_mix": {
@@ -83,6 +91,7 @@ def _extract_summary_from_fio(data: Dict[str, Any]) -> Dict[str, Any]:
     # Stability estimation
     sum_bw_min = 0.0
     sum_bw_mean = 0.0
+    has_bw_min = False
 
     for job in jobs:
         read = job.get("read", {})
@@ -98,8 +107,14 @@ def _extract_summary_from_fio(data: Dict[str, Any]) -> Dict[str, Any]:
         if wl:
             write_latencies_ns.append(wl)
         # Stability fields if present
-        sum_bw_min += _metric(read.get("bw_min", 0), "bw_min")
-        sum_bw_mean += _metric(read.get("bw_mean", _bw_kib(read)), "bw_mean")
+        if "bw_min" in read:
+            bw_min = _metric(read["bw_min"], "bw_min")
+            bw_mean = _metric(read.get("bw_mean", _bw_kib(read)), "bw_mean")
+            if bw_min > bw_mean:
+                raise ValueError("bw_min cannot exceed bw_mean")
+            sum_bw_min += bw_min
+            sum_bw_mean += bw_mean
+            has_bw_min = True
 
     avg_read_latency_ms = (sum(read_latencies_ns) / len(read_latencies_ns) / 1_000_000.0) if read_latencies_ns else 0.0
     avg_write_latency_ms = (sum(write_latencies_ns) / len(write_latencies_ns) / 1_000_000.0) if write_latencies_ns else 0.0
@@ -111,7 +126,7 @@ def _extract_summary_from_fio(data: Dict[str, Any]) -> Dict[str, Any]:
         "total_write_bw": total_write_bw_kib, # KiB/s
         "avg_read_latency": avg_read_latency_ms,
         "avg_write_latency": avg_write_latency_ms,
-        "stability_ratio": (sum_bw_min / sum_bw_mean) if sum_bw_mean > 0 else None,
+        "stability_ratio": (sum_bw_min / sum_bw_mean) if (has_bw_min and sum_bw_mean > 0) else None,
     }
     return summary
 
@@ -126,6 +141,8 @@ def _metric(value, name):
 
 
 def evaluate(test_type: str, summary: Dict[str, Any]) -> Dict[str, Any]:
+    if not isinstance(summary, dict):
+        raise ValueError("summary must be a JSON object")
     test_type = str(test_type)
     # Normalize legacy aliases
     aliases = {
@@ -148,6 +165,8 @@ def evaluate(test_type: str, summary: Dict[str, Any]) -> Dict[str, Any]:
     stability_ratio = summary.get("stability_ratio")
     if stability_ratio is not None:
         stability_ratio = _metric(stability_ratio, "stability_ratio")
+        if stability_ratio > 1.0:
+            raise ValueError("stability_ratio must be between 0 and 1")
 
     status = "fail"
     reasons = []
@@ -185,10 +204,26 @@ def evaluate(test_type: str, summary: Dict[str, Any]) -> Dict[str, Any]:
             "avg_read_latency_ms": round(read_lat, 3),
             "stability_ratio": round(stability_ratio, 3) if stability_ratio is not None else None,
         },
-        "thresholds": thr,
+        "thresholds": dict(thr),
         "status": status,
         "reasons": reasons,
     }
+
+
+def _read_input_report(path_str: str) -> str:
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    fd = os.open(path_str, flags)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("Input report must be a regular file")
+        if info.st_size > _MAX_REPORT_BYTES:
+            raise ValueError("Benchmark report exceeds maximum allowed size")
+        with os.fdopen(fd, "rb", closefd=False) as handle:
+            raw = handle.read(_MAX_REPORT_BYTES + 1)
+        return raw.decode("utf-8-sig")
+    finally:
+        os.close(fd)
 
 
 def main(argv=None):
@@ -199,7 +234,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     try:
-        data = decode_report(Path(args.input).read_text(encoding="utf-8-sig"))
+        data = decode_report(_read_input_report(args.input))
         if isinstance(data, dict) and "fio_results" in data:
             summary, embedded_type = _extract_summary_from_diskbench(data)
         else:
