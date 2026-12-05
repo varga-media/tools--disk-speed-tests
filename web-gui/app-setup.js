@@ -64,13 +64,16 @@ DiskBenchApp.prototype.runValidation = async function() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'run_all_tests' })
         });
-        if (result.success && result.overall_status === 'passed') {
+        if (result && result.success && result.overall_status === 'passed') {
             this.setupState.setupStep = 4;
-        } else if (result.success && result.overall_status === 'failed') {
+        } else if (result && result.success && result.overall_status === 'failed') {
             this.setupState.setupStep = 3;
-            this.showSetupError(`Validation failed: ${result.tests.filter(t => !t.passed).map(t => t.name).join(', ')}`);
+            const failedNames = Array.isArray(result.tests)
+                ? result.tests.filter(t => t && !t.passed).map(t => t.name || 'unknown').join(', ')
+                : '';
+            this.showSetupError(`Validation failed: ${failedNames || result.error || 'Unknown validation failure'}`);
         } else {
-            throw new Error(result.error || 'Validation process failed');
+            throw new Error((result && result.error) || 'Validation process failed');
         }
     } catch (error) {
         console.error('Validation error:', error);
