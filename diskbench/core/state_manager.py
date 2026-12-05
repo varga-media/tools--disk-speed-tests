@@ -16,6 +16,19 @@ from pathlib import Path
 
 class StateManager:
     """Robust state management with SQLite for test persistence."""
+
+    _VALID_STATUSES = frozenset({'starting', 'running', 'completed', 'failed', 'stopped'})
+    _MAX_HISTORY_LIMIT = 1000
+
+    def _parse_json_field(self, raw: Optional[str], field_name: str, test_id: str):
+        """Parse an optional JSON text column without letting one corrupt row abort queries."""
+        if not raw:
+            return None
+        try:
+            return json.loads(raw)
+        except (ValueError, TypeError) as exc:
+            self.logger.warning(f"Corrupt {field_name} for test {test_id}: {exc}")
+            return None
     
     def __init__(self, db_path: Optional[str] = None):
         """
@@ -173,6 +186,10 @@ class StateManager:
         Returns:
             True if updated successfully, False otherwise
         """
+        if not isinstance(status, str) or status not in self._VALID_STATUSES:
+            self.logger.warning(f"Refusing invalid test status {status!r} for {test_id}")
+            return False
+
         try:
             with self._db() as conn:
                 if status in ['completed', 'failed', 'stopped']:
@@ -223,11 +240,17 @@ class StateManager:
                 tests = []
                 for row in cursor:
                     test_data = dict(row)
-                    # Parse JSON fields
-                    if test_data['metadata_json']:
-                        test_data['params'] = json.loads(test_data['metadata_json'])
-                    if test_data['result_json']:
-                        test_data['result'] = json.loads(test_data['result_json'])
+                    # Parse JSON fields safely so one corrupt row does not hide active runs
+                    parsed_params = self._parse_json_field(
+                        test_data['metadata_json'], 'metadata_json', test_data['id']
+                    )
+                    if parsed_params is not None:
+                        test_data['params'] = parsed_params
+                    parsed_result = self._parse_json_field(
+                        test_data['result_json'], 'result_json', test_data['id']
+                    )
+                    if parsed_result is not None:
+                        test_data['result'] = parsed_result
                     tests.append(test_data)
                 
                 return tests
@@ -297,34 +320,47 @@ class StateManager:
         Returns:
             Number of tests cleaned up
         """
+        if type(days_old) is not int or days_old < 0:
+            raise ValueError("days_old must be a non-negative integer")
+
+        modifier = f"-{days_old} days"
         try:
             with self._db() as conn:
                 # Clean up old test metrics first (foreign key constraint)
-                conn.execute('''
-                    DELETE FROM test_metrics 
+                conn.execute(
+                    '''
+                    DELETE FROM test_metrics
                     WHERE test_id IN (
-                        SELECT id FROM test_runs 
+                        SELECT id FROM test_runs
                         WHERE status IN ('completed', 'failed', 'stopped')
-                        AND completed_at < datetime('now', '-{} days')
+                        AND completed_at < datetime('now', ?)
                     )
-                '''.format(days_old))
-                
+                    ''',
+                    (modifier,),
+                )
+
                 # Clean up old process tracking
-                conn.execute('''
-                    DELETE FROM process_tracking 
+                conn.execute(
+                    '''
+                    DELETE FROM process_tracking
                     WHERE test_id IN (
-                        SELECT id FROM test_runs 
+                        SELECT id FROM test_runs
                         WHERE status IN ('completed', 'failed', 'stopped')
-                        AND completed_at < datetime('now', '-{} days')
+                        AND completed_at < datetime('now', ?)
                     )
-                '''.format(days_old))
-                
+                    ''',
+                    (modifier,),
+                )
+
                 # Clean up old test runs
-                cursor = conn.execute('''
-                    DELETE FROM test_runs 
+                cursor = conn.execute(
+                    '''
+                    DELETE FROM test_runs
                     WHERE status IN ('completed', 'failed', 'stopped')
-                    AND completed_at < datetime('now', '-{} days')
-                '''.format(days_old))
+                    AND completed_at < datetime('now', ?)
+                    ''',
+                    (modifier,),
+                )
                 
                 cleaned_count = cursor.rowcount
                 if cleaned_count > 0:
@@ -338,25 +374,35 @@ class StateManager:
     
     def get_test_history(self, limit: int = 50) -> List[Dict[str, Any]]:
         """Get test history with results."""
+        if type(limit) is not int or limit < 1 or limit > self._MAX_HISTORY_LIMIT:
+            raise ValueError(
+                f"limit must be an integer between 1 and {self._MAX_HISTORY_LIMIT}"
+            )
         try:
             with self._db() as conn:
                 cursor = conn.execute('''
-                    SELECT * FROM test_runs 
+                    SELECT * FROM test_runs
                     WHERE status IN ('completed', 'failed', 'stopped')
-                    ORDER BY completed_at DESC 
+                    ORDER BY completed_at DESC
                     LIMIT ?
                 ''', (limit,))
-                
+
                 history = []
                 for row in cursor:
                     test_data = dict(row)
-                    # Parse JSON fields
-                    if test_data['metadata_json']:
-                        test_data['params'] = json.loads(test_data['metadata_json'])
-                    if test_data['result_json']:
-                        test_data['result'] = json.loads(test_data['result_json'])
+                    # Parse JSON fields safely so one corrupt row does not hide history
+                    parsed_params = self._parse_json_field(
+                        test_data['metadata_json'], 'metadata_json', test_data['id']
+                    )
+                    if parsed_params is not None:
+                        test_data['params'] = parsed_params
+                    parsed_result = self._parse_json_field(
+                        test_data['result_json'], 'result_json', test_data['id']
+                    )
+                    if parsed_result is not None:
+                        test_data['result'] = parsed_result
                     history.append(test_data)
-                
+
                 return history
                 
         except Exception as e:
@@ -392,7 +438,9 @@ class StateManager:
             return {}
     
     def _process_exists(self, pid: int) -> bool:
-        """Check if process with given PID exists."""
+        """Check if process with given positive PID exists."""
+        if type(pid) is not int or pid <= 0:
+            return False
         try:
             os.kill(pid, 0)  # Send signal 0 (no-op) to check if process exists
             return True
