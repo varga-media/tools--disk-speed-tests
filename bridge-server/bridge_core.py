@@ -220,7 +220,7 @@ class DiskBenchBridgeCore:
             logs.append({'timestamp': timestamp, 'level': level, 'message': message})
             self.logger.info(f"[{level.upper()}] {message}")
 
-        result = self.execute_diskbench_command(['--install', '--json'], log_callback)
+        result = self.execute_diskbench_command(['--install', '--json'], log_callback=log_callback)
         if isinstance(result, dict):
             result['logs'] = logs
         else:
