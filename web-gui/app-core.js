@@ -270,6 +270,7 @@ class DiskBenchApp {
     }
 
     getLatencyClass(latency) {
+        if (typeof latency !== 'number' || !Number.isFinite(latency) || latency < 0) return 'danger';
         if (latency <= 2) return 'excellent';
         if (latency <= 5) return 'good';
         if (latency <= 10) return 'warning';
