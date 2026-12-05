@@ -4,7 +4,8 @@
  */
 
 DiskBenchApp.prototype.updateProgress = function(percentage, message) {
-    const validPercentage = Math.max(0, Math.min(100, percentage));
+    const numeric = typeof percentage === 'number' ? percentage : Number.parseFloat(percentage);
+    const validPercentage = Number.isFinite(numeric) ? Math.max(0, Math.min(100, numeric)) : 0;
     document.getElementById('progressFill').style.width = `${validPercentage}%`;
     document.getElementById('progressText').textContent = message;
     this.lastValidProgress = validPercentage;
