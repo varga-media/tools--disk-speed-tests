@@ -26,11 +26,21 @@ def _finite_float(value):
     return number
 
 
+_MAX_REPORT_BYTES = 16 * 1024 * 1024
+
+
 def decode_report(content):
-    return json.loads(
+    if not isinstance(content, (str, bytes)):
+        raise ValueError("Benchmark report content must be str or bytes")
+    if len(content) > _MAX_REPORT_BYTES:
+        raise ValueError("Benchmark report exceeds maximum allowed size")
+    parsed = json.loads(
         content, object_pairs_hook=_unique_fields,
         parse_float=_finite_float, parse_constant=_finite_float,
     )
+    if not isinstance(parsed, dict):
+        raise ValueError("Benchmark report must be a JSON object")
+    return parsed
 
 
 def validate_fio_jobs(report):
@@ -58,7 +68,12 @@ def benchmark_fio_report(result):
 
 
 def report_target(output, config_file=None):
-    path = Path(output).absolute()
+    if not isinstance(output, (str, os.PathLike)):
+        raise ValueError("Benchmark output path must be a path-like string")
+    raw_output = os.fspath(output)
+    if not raw_output.strip():
+        raise ValueError("Benchmark output path must not be empty")
+    path = Path(raw_output).absolute()
     target = path.parent.resolve(strict=True) / path.name
     if is_system_path(str(target.parent)):
         raise ValueError("Refusing to write benchmark output in a system directory")
@@ -66,13 +81,21 @@ def report_target(output, config_file=None):
         mode = target.lstat().st_mode
     except FileNotFoundError:
         return target
-    if not stat.S_ISREG(mode) or (config_file and target.samefile(config_file)):
+    same_input = False
+    if config_file:
+        try:
+            same_input = target.samefile(config_file)
+        except FileNotFoundError:
+            same_input = False
+    if not stat.S_ISREG(mode) or same_input:
         raise ValueError("Benchmark output must be a regular file separate from the input")
     return target
 
 
 def save_results(output, result, config_file=None):
     """Replace the target only after complete, valid serialization."""
+    if not isinstance(result, dict):
+        raise ValueError("Benchmark result must be a JSON object")
     target = report_target(output, config_file)
     temporary = None
     try:
