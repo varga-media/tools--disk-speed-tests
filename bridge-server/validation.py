@@ -35,8 +35,19 @@ from diskbench.utils.security import (
 
 # --- Regex constants ---
 
-_BLOCK_SIZE_RE = re.compile(r'^\d+[kKmMgG]$')
-_RATE_RE = re.compile(r'^\d+[kKmMgG]?$')
+_ASCII_INT_RE = re.compile(r'-?[0-9]+\Z', re.ASCII)
+_BLOCK_SIZE_RE = re.compile(r'([1-9][0-9]*)([kKmMgG])\Z', re.ASCII)
+_RATE_RE = re.compile(r'([1-9][0-9]*)([kKmMgG]?)\Z', re.ASCII)
+
+_UNIT_MULTIPLIERS = {
+    '': 1,
+    'k': 1024,
+    'm': 1024 ** 2,
+    'g': 1024 ** 3,
+}
+_MIN_BLOCK_SIZE_BYTES = 1024
+_MAX_BLOCK_SIZE_BYTES = 2 * 1024 ** 3
+_MAX_TARGET_RATE_BYTES = 100 * 1024 ** 3
 
 _PARAM_LIMITS = {
     'duration': (1, 43200),       # 1s - 12h
@@ -51,26 +62,53 @@ def _sanitize_error(exc: Exception) -> str:
     return f"Internal error: {type(exc).__name__}"
 
 
+def _parse_strict_int(key: str, raw) -> int:
+    """Parse an integer strictly, rejecting booleans, floats, newlines, and non-ASCII digits."""
+    if type(raw) is int:
+        return raw
+    if isinstance(raw, str) and _ASCII_INT_RE.fullmatch(raw):
+        return int(raw)
+    raise ValueError(f"Parameter '{key}' must be an integer")
+
+
 def _validate_custom_fio_params(params: dict) -> None:
     """Validate custom FIO parameters. Raises ValueError on bad input."""
+    if not isinstance(params, dict):
+        raise ValueError("Custom FIO parameters must be a dictionary")
+
     for key, (lo, hi) in _PARAM_LIMITS.items():
         raw = params.get(key)
         if raw is not None:
-            try:
-                val = int(raw)
-            except (TypeError, ValueError):
-                raise ValueError(f"Parameter '{key}' must be an integer")
+            val = _parse_strict_int(key, raw)
             if not (lo <= val <= hi):
                 raise ValueError(f"Parameter '{key}' must be between {lo} and {hi}")
 
     bs = params.get('block_size', '1M')
-    if not _BLOCK_SIZE_RE.match(str(bs)):
+    bs_match = _BLOCK_SIZE_RE.fullmatch(bs) if isinstance(bs, str) else None
+    if bs_match is None:
         raise ValueError(
             f"Invalid block_size '{bs}'. Must match pattern like '4k', '1M', '2G'."
         )
+    bs_bytes = int(bs_match.group(1)) * _UNIT_MULTIPLIERS[bs_match.group(2).lower()]
+    if not (_MIN_BLOCK_SIZE_BYTES <= bs_bytes <= _MAX_BLOCK_SIZE_BYTES):
+        raise ValueError(
+            f"Invalid block_size '{bs}'. Must be between 1k and 2G."
+        )
 
     rate = params.get('target_rate', '')
-    if rate and not _RATE_RE.match(str(rate)):
-        raise ValueError(
-            f"Invalid target_rate '{rate}'. Must match pattern like '500M', '1G'."
-        )
+    if rate is not None:
+        if not isinstance(rate, str):
+            raise ValueError(
+                f"Invalid target_rate '{rate}'. Must match pattern like '500M', '1G'."
+            )
+        if rate != '':
+            rate_match = _RATE_RE.fullmatch(rate)
+            if rate_match is None:
+                raise ValueError(
+                    f"Invalid target_rate '{rate}'. Must match pattern like '500M', '1G'."
+                )
+            rate_bytes = int(rate_match.group(1)) * _UNIT_MULTIPLIERS[rate_match.group(2).lower()]
+            if not (1 <= rate_bytes <= _MAX_TARGET_RATE_BYTES):
+                raise ValueError(
+                    f"Invalid target_rate '{rate}'. Must be at most 100G."
+                )
