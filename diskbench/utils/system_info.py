@@ -48,8 +48,10 @@ def get_system_info() -> Dict[str, Any]:
                                     capture_output=True, text=True, timeout=30)
             if result.returncode == 0:
                 hardware_data = json.loads(result.stdout)
-                if hardware_data.get('SPHardwareDataType'):
-                    hardware_info = hardware_data['SPHardwareDataType'][0]
+                hardware_entries = hardware_data.get('SPHardwareDataType')
+                if (isinstance(hardware_entries, list) and hardware_entries
+                        and isinstance(hardware_entries[0], dict)):
+                    hardware_info = hardware_entries[0]
                     info['hardware_info'] = {
                         'model_name': hardware_info.get('machine_name', 'Unknown'),
                         'model_identifier': hardware_info.get('machine_model', 'Unknown'),
