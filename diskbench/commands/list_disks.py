@@ -3,6 +3,7 @@ List disks command for diskbench helper binary.
 """
 
 import logging
+import math
 import subprocess
 import json
 import os
@@ -311,6 +312,8 @@ class ListDisksCommand:
         Returns:
             Size in bytes
         """
+        if not isinstance(size_str, str):
+            return 0
         try:
             # Extract number and unit
             parts = size_str.strip().split()
@@ -318,6 +321,8 @@ class ListDisksCommand:
                 return 0
 
             size = float(parts[0])
+            if not math.isfinite(size) or size < 0:
+                return 0
             unit = parts[1].upper()
 
             multipliers = {
