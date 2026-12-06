@@ -181,13 +181,18 @@ class DiskBenchBridgeCore:
                 return ''
             decoder = json.JSONDecoder()
             idx = output.find('{')
+            extracted = None
+            extracted_end = -1
             while idx != -1:
                 try:
                     _, end = decoder.raw_decode(output, idx)
-                    return output[idx:end]
+                    if end > extracted_end:
+                        extracted = output[idx:end]
+                        extracted_end = end
+                    idx = output.find('{', idx + 1)
                 except json.JSONDecodeError:
                     idx = output.find('{', idx + 1)
-            return output
+            return extracted if extracted is not None else output
         except Exception as e:
             self.logger.warning(f"Failed to extract JSON from output: {e}")
             return output
