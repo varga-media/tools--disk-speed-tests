@@ -57,6 +57,17 @@ class TestValidateSystemCompatibility(unittest.TestCase):
 
                 self.assertTrue(result["passed"])
 
+    def test_malformed_nonempty_version_fails_cleanly(self):
+        """Malformed platform version data is reported as an unsupported version."""
+        for version in ("14.beta", 14):
+            with self.subTest(version=version):
+                with patch("diskbench.commands.validate.platform.system", return_value="Darwin"), \
+                     patch("diskbench.commands.validate.platform.mac_ver", return_value=(version, ("", "", ""), "")):
+                    result = ValidateCommand()._check_system_compatibility()
+
+                self.assertFalse(result["passed"])
+                self.assertEqual(result["message"], f"Invalid macOS version: {version}")
+
     def test_non_darwin_system_fails(self):
         """Non-macOS systems are rejected."""
         with patch("diskbench.commands.validate.platform.system", return_value="Linux"):
