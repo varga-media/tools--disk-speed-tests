@@ -301,7 +301,7 @@ def get_cpu_info() -> Dict[str, Any]:
         load_avg = os.getloadavg()
         cpu_info['load_average'] = list(load_avg)
 
-    except (subprocess.TimeoutExpired, subprocess.SubprocessError, FileNotFoundError, ValueError) as e:
+    except (subprocess.TimeoutExpired, subprocess.SubprocessError, FileNotFoundError, OSError, ValueError) as e:
         cpu_info['error'] = str(e)
 
     return cpu_info
