@@ -87,7 +87,11 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
                 self._send_error(400, 'Invalid Content-Length header')
                 return
             else:
-                length = int(raw_lengths[0].strip())
+                try:
+                    length = int(raw_lengths[0].strip())
+                except ValueError:
+                    self._send_error(400, 'Invalid Content-Length header')
+                    return
             if length > _MAX_POST_BODY_BYTES:
                 self._send_error(413, 'Request body too large')
                 return
