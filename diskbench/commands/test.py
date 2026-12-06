@@ -290,7 +290,13 @@ class DiskTestCommand:
 
     def _basic_analysis(self, fio_results: Dict[str, Any]) -> Dict[str, Any]:
         """Perform basic analysis of FIO results."""
-        summary = fio_results.get('summary', {})
+        summary = fio_results.get('summary') if isinstance(fio_results, dict) else None
+        if not isinstance(summary, dict):
+            summary = {}
+
+        def _metric(key: str) -> float:
+            val = summary.get(key, 0)
+            return float(val) if isinstance(val, (int, float)) and not isinstance(val, bool) else 0.0
 
         analysis = {
             'performance_class': 'unknown',
@@ -301,7 +307,7 @@ class DiskTestCommand:
         }
 
         # Classify read performance
-        read_iops = summary.get('total_read_iops', 0)
+        read_iops = _metric('total_read_iops')
         if read_iops > 50000:
             analysis['read_performance'] = 'excellent'
         elif read_iops > 20000:
@@ -312,7 +318,7 @@ class DiskTestCommand:
             analysis['read_performance'] = 'poor'
 
         # Classify write performance
-        write_iops = summary.get('total_write_iops', 0)
+        write_iops = _metric('total_write_iops')
         if write_iops > 40000:
             analysis['write_performance'] = 'excellent'
         elif write_iops > 15000:
@@ -323,7 +329,7 @@ class DiskTestCommand:
             analysis['write_performance'] = 'poor'
 
         # Classify latency performance
-        avg_latency = (summary.get('avg_read_latency', 0) + summary.get('avg_write_latency', 0)) / 2
+        avg_latency = (_metric('avg_read_latency') + _metric('avg_write_latency')) / 2
         if avg_latency < 1:
             analysis['latency_performance'] = 'excellent'
         elif avg_latency < 5:
