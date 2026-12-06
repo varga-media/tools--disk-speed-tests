@@ -18,9 +18,12 @@ DiskBenchApp.prototype.showResults = function(results) {
         'qlab_prores_hq_show': 'renderTest3Analysis',
         'thermal_maximum_analyser': 'renderThermalMaximumAnalysis'
     };
-    const renderer = renderers[testType] || 'renderGenericAnalysis';
-    this[renderer](results);
-    this.renderImplementationDetails(results);
+    const safeResults = (results && typeof results === 'object') ? results : {};
+    const renderer = Object.prototype.hasOwnProperty.call(renderers, testType)
+        ? renderers[testType]
+        : 'renderGenericAnalysis';
+    this[renderer](safeResults);
+    this.renderImplementationDetails(safeResults);
 };
 
 DiskBenchApp.prototype.renderQLabAnalysis = function(analysis) {
