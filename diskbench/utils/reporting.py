@@ -39,6 +39,8 @@ def decode_report(content):
             content, object_pairs_hook=_unique_fields,
             parse_float=_finite_float, parse_constant=_finite_float,
         )
+    except UnicodeDecodeError as exc:
+        raise ValueError("Invalid UTF-8 in JSON report") from exc
     except RecursionError as exc:
         raise ValueError("Benchmark report nesting is too deep") from exc
     if not isinstance(parsed, dict):
