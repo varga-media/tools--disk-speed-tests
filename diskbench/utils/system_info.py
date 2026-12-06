@@ -173,6 +173,8 @@ def get_disk_info() -> Dict[str, Any]:
             storage_data = json.loads(result.stdout)
             if 'SPStorageDataType' in storage_data:
                 for storage in storage_data['SPStorageDataType']:
+                    if not isinstance(storage, dict):
+                        continue
                     disk_info['disks'].append({
                         'name': storage.get('_name', 'Unknown'),
                         'size': storage.get('size_in_bytes', 0),
