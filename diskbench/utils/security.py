@@ -270,7 +270,7 @@ def check_available_space(path: str, required_gb: float) -> bool:
         bool: True if enough space is available
     """
     try:
-        if not math.isfinite(required_gb) or required_gb <= 0:
+        if isinstance(required_gb, bool) or not math.isfinite(required_gb) or required_gb <= 0:
             return False
 
         stat = os.statvfs(path)
