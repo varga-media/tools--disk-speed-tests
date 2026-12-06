@@ -25,14 +25,16 @@ DiskBenchApp.prototype.saveLastRun = function() {
 };
 
 DiskBenchApp.prototype.getDiskAlias = function(devicePath) {
-    if (!devicePath || !this.diskAliases) return '';
-    return this.diskAliases[devicePath] || '';
+    if (typeof devicePath !== 'string' || !devicePath || !this.diskAliases || typeof this.diskAliases !== 'object') return '';
+    if (!Object.prototype.hasOwnProperty.call(this.diskAliases, devicePath)) return '';
+    const value = this.diskAliases[devicePath];
+    return typeof value === 'string' ? value : '';
 };
 
 DiskBenchApp.prototype.setDiskAlias = function(devicePath, alias) {
-    if (!devicePath) return;
-    if (!this.diskAliases) this.diskAliases = {};
-    const trimmed = (alias || '').trim();
+    if (typeof devicePath !== 'string' || !devicePath) return;
+    if (!this.diskAliases || typeof this.diskAliases !== 'object') this.diskAliases = {};
+    const trimmed = typeof alias === 'string' ? alias.trim() : '';
     if (trimmed) this.diskAliases[devicePath] = trimmed;
     else delete this.diskAliases[devicePath];
     this.saveAliases();
