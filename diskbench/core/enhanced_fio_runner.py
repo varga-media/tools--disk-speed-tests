@@ -188,14 +188,16 @@ class EnhancedFioRunner(FioRunner):
     
     def _extract_test_tags(self, config_content: str, test_directory: str) -> Dict[str, str]:
         """Extract test parameters for monitoring tags."""
+        dir_name = str(Path(test_directory).name) if isinstance(test_directory, (str, os.PathLike)) else ""
+        config_text = config_content if isinstance(config_content, str) else ""
         tags = {
-            'test_directory': str(Path(test_directory).name),
-            'config_size_bytes': str(len(config_content))
+            'test_directory': dir_name,
+            'config_size_bytes': str(len(config_text))
         }
         
         # Try to extract key parameters from config
         try:
-            lines = config_content.strip().split('\n')
+            lines = config_text.strip().split('\n')
             for line in lines:
                 line = line.strip()
                 if line.startswith('rw='):
