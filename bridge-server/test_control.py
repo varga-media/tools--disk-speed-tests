@@ -73,7 +73,7 @@ class TestControlMixin:
 
             running_ids = [
                 tid for tid, info in self.running_tests.items()
-                if info.get('status') in ('starting', 'running')
+                if isinstance(info, dict) and info.get('status') in ('starting', 'running')
             ]
             if running_ids:
                 return {
