@@ -24,6 +24,29 @@ class _DummyBridge(BridgeStatusMixin):
 
 
 class CleanupCorruptStateTest(unittest.TestCase):
+    def test_cleanup_all_background_tests_does_not_sweep_active_tests(self):
+        class TrackingBridge(_DummyBridge):
+            def __init__(self):
+                super().__init__({
+                    "background": {"status": "disconnected"},
+                    "active": {"status": "running"},
+                })
+                self.cleanup_calls = []
+
+            def cleanup_fio_processes(self, test_id=None):
+                self.cleanup_calls.append(test_id)
+                return [4321] if test_id == "background" else []
+
+        bridge = TrackingBridge()
+        result = bridge.cleanup_all_background_tests()
+
+        self.assertTrue(result["success"])
+        self.assertEqual(result["cleaned_tests"], ["background"])
+        self.assertEqual(result["killed_pids"], [4321])
+        self.assertIn("and 1 FIO processes", result["message"])
+        self.assertEqual(bridge.cleanup_calls, ["background"])
+        self.assertIn("active", bridge.running_tests)
+
     def test_non_dict_state_is_reported_as_corrupt_without_attribute_error(self):
         for state in ("corrupted", None):
             with self.subTest(state=state):

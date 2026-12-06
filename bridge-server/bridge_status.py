@@ -88,8 +88,6 @@ class BridgeStatusMixin:
                     cleaned_tests.append(test_id)
                     if result.get('killed_pids'):
                         total_killed_pids.extend(result['killed_pids'])
-            final_killed_pids = self.cleanup_fio_processes()
-            total_killed_pids.extend(final_killed_pids)
             message = f'Cleaned up {len(cleaned_tests)} background tests'
             if total_killed_pids:
                 message += f' and {len(total_killed_pids)} FIO processes'
