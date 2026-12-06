@@ -127,10 +127,12 @@ class BridgeStatusMixin:
         if test_info.get('status') == 'running':
             start_raw = test_info.get('start_time')
             try:
-                elapsed = max(
-                    0.0,
-                    (datetime.now() - datetime.fromisoformat(start_raw)).total_seconds(),
-                ) if isinstance(start_raw, str) else 0.0
+                if isinstance(start_raw, str):
+                    started_at = datetime.fromisoformat(start_raw)
+                    now = datetime.now(started_at.tzinfo) if started_at.tzinfo else datetime.now()
+                    elapsed = max(0.0, (now - started_at).total_seconds())
+                else:
+                    elapsed = 0.0
             except ValueError:
                 elapsed = 0.0
             test_type = test_info.get('diskbench_test_type', 'quick_max_speed')
