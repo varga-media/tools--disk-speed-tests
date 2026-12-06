@@ -71,6 +71,8 @@ def report_target(output, config_file=None):
     if not isinstance(output, (str, os.PathLike)):
         raise ValueError("Benchmark output path must be a path-like string")
     raw_output = os.fspath(output)
+    if not isinstance(raw_output, str):
+        raise ValueError("Benchmark output path must be a path-like string")
     if not raw_output.strip():
         raise ValueError("Benchmark output path must not be empty")
     path = Path(raw_output).absolute()
