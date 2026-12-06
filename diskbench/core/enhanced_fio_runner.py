@@ -261,7 +261,8 @@ class EnhancedFioRunner(FioRunner):
                                           tags={**job_tags, 'io_type': 'read'}, unit='kbs')
                     self.monitor.log_metric('fio_read_iops', read_stats.get('iops', 0),
                                           tags={**job_tags, 'io_type': 'read'}, unit='iops')
-                    self.monitor.log_metric('fio_read_latency_ns', read_stats.get('lat_ns', {}).get('mean', 0),
+                    latency_stats = read_stats.get('lat_ns') or {}
+                    self.monitor.log_metric('fio_read_latency_ns', latency_stats.get('mean', 0),
                                           tags={**job_tags, 'io_type': 'read'}, unit='nanoseconds')
                 
                 # Write performance metrics
@@ -271,7 +272,8 @@ class EnhancedFioRunner(FioRunner):
                                           tags={**job_tags, 'io_type': 'write'}, unit='kbs')
                     self.monitor.log_metric('fio_write_iops', write_stats.get('iops', 0),
                                           tags={**job_tags, 'io_type': 'write'}, unit='iops')
-                    self.monitor.log_metric('fio_write_latency_ns', write_stats.get('lat_ns', {}).get('mean', 0),
+                    latency_stats = write_stats.get('lat_ns') or {}
+                    self.monitor.log_metric('fio_write_latency_ns', latency_stats.get('mean', 0),
                                           tags={**job_tags, 'io_type': 'write'}, unit='nanoseconds')
                 
                 # System utilization metrics
