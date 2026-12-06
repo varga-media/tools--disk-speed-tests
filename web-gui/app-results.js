@@ -3,6 +3,12 @@
  * Result rendering, analysis views, recommendations.
  */
 
+function _toFiniteNumber(value, fallback = 0) {
+    if (value == null || value === '' || typeof value === 'boolean') return fallback;
+    const n = typeof value === 'number' ? value : Number(value);
+    return Number.isFinite(n) ? n : fallback;
+}
+
 DiskBenchApp.prototype.showResults = function(results) {
     document.getElementById('resultsSection').classList.remove('hidden');
     document.getElementById('exportResults').classList.remove('hidden');
@@ -90,10 +96,10 @@ DiskBenchApp.prototype.renderTest1Analysis = function(results) {
     const summary = results.fio_results?.summary || {};
     document.getElementById('detailedMetrics').innerHTML = '';
 
-    const readBW = (summary.total_read_bw || 0) / 1024;
-    const writeBW = (summary.total_write_bw || 0) / 1024;
-    const readIOPS = summary.total_read_iops || 0;
-    const avgLatency = summary.avg_read_latency || 0;
+    const readBW = _toFiniteNumber(summary.total_read_bw) / 1024;
+    const writeBW = _toFiniteNumber(summary.total_write_bw) / 1024;
+    const readIOPS = _toFiniteNumber(summary.total_read_iops);
+    const avgLatency = _toFiniteNumber(summary.avg_read_latency);
 
     let performanceClass, classColor, description;
     if (readBW > 2000) { performanceClass = 'HIGH-END SSD'; classColor = 'excellent'; description = 'Excellent disk performance detected'; }
@@ -129,10 +135,10 @@ DiskBenchApp.prototype._renderQLabTestAnalysis = function(results, title, requir
     const summary = results.fio_results?.summary || {};
     document.getElementById('detailedMetrics').innerHTML = '';
 
-    const readBW = (summary.total_read_bw || 0) / 1024;
-    const minBW = summary.min_read_bw != null ? summary.min_read_bw / 1024 : readBW;
-    const maxBW = summary.max_read_bw != null ? summary.max_read_bw / 1024 : readBW;
-    const avgLatency = summary.avg_read_latency || 0;
+    const readBW = _toFiniteNumber(summary.total_read_bw) / 1024;
+    const minBW = _toFiniteNumber(summary.min_read_bw, readBW * 1024) / 1024;
+    const maxBW = _toFiniteNumber(summary.max_read_bw, readBW * 1024) / 1024;
+    const avgLatency = _toFiniteNumber(summary.avg_read_latency);
     const performanceTier = this.getQLabPerformanceTier(readBW, requiredBW);
 
     const _e = (s) => this._escapeHTML(s);
@@ -170,8 +176,8 @@ DiskBenchApp.prototype.renderGenericAnalysis = function(results) {
     const summary = results.fio_results?.summary || {};
     document.getElementById('detailedMetrics').innerHTML = '';
 
-    const readBW = (summary.total_read_bw || 0) / 1024;
-    const avgLatency = summary.avg_read_latency || 0;
+    const readBW = _toFiniteNumber(summary.total_read_bw) / 1024;
+    const avgLatency = _toFiniteNumber(summary.avg_read_latency);
     const _e = (s) => this._escapeHTML(s);
     container.innerHTML = `
         <div class="test-analysis-header"><h3>❓ Unknown Test Type Analysis</h3>
