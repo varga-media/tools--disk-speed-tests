@@ -134,6 +134,7 @@ class StateManager:
             True if saved successfully, False otherwise
         """
         try:
+            params = test_info.get('params') or {}
             with self._db() as conn:
                 # Insert test run
                 conn.execute('''
@@ -145,10 +146,10 @@ class StateManager:
                     test_id,
                     'running',
                     test_info.get('diskbench_test_type', 'unknown'),
-                    test_info.get('params', {}).get('disk_path', ''),
-                    test_info.get('params', {}).get('size_gb', 0),
+                    params.get('disk_path', ''),
+                    params.get('size_gb', 0),
                     test_info.get('pid'),
-                    json.dumps(test_info.get('params', {})),
+                    json.dumps(params),
                     test_info.get('estimated_duration', 0),
                     test_info.get('output_file', '')
                 ))
