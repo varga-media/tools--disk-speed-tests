@@ -34,10 +34,13 @@ def decode_report(content):
         raise ValueError("Benchmark report content must be str or bytes")
     if len(content) > _MAX_REPORT_BYTES:
         raise ValueError("Benchmark report exceeds maximum allowed size")
-    parsed = json.loads(
-        content, object_pairs_hook=_unique_fields,
-        parse_float=_finite_float, parse_constant=_finite_float,
-    )
+    try:
+        parsed = json.loads(
+            content, object_pairs_hook=_unique_fields,
+            parse_float=_finite_float, parse_constant=_finite_float,
+        )
+    except RecursionError as exc:
+        raise ValueError("Benchmark report nesting is too deep") from exc
     if not isinstance(parsed, dict):
         raise ValueError("Benchmark report must be a JSON object")
     return parsed
