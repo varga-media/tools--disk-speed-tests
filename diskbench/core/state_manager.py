@@ -201,7 +201,7 @@ class StateManager:
                         WHERE id = ?
                     ''', (
                         status,
-                        json.dumps(result_data) if result_data else None,
+                        json.dumps(result_data) if result_data is not None else None,
                         error_message,
                         test_id
                     ))
