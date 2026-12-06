@@ -176,7 +176,10 @@ def get_disk_info() -> Dict[str, Any]:
             if not isinstance(storage_data, dict):
                 raise TypeError("system_profiler storage data must be an object")
             if 'SPStorageDataType' in storage_data:
-                for storage in storage_data['SPStorageDataType']:
+                storage_entries = storage_data['SPStorageDataType']
+                if not isinstance(storage_entries, list):
+                    raise TypeError("system_profiler storage entries must be a list")
+                for storage in storage_entries:
                     if not isinstance(storage, dict):
                         continue
                     disk_info['disks'].append({
