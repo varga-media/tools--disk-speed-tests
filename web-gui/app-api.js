@@ -222,7 +222,7 @@ DiskBenchApp.prototype.showConnectionWarning = function() {
         `;
         const progressSection = document.getElementById('progressSection');
         if (progressSection) {
-            progressSection.insertBefore(banner, progressSection.firstChild.nextSibling);
+            progressSection.insertBefore(banner, progressSection.firstChild ? progressSection.firstChild.nextSibling : null);
         } else {
             document.body.prepend(banner);
         }
