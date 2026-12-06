@@ -102,7 +102,7 @@ def validate_job_file(config: str) -> int:
         if int(count) > _MAX_NUMJOBS:
             raise ValueError("Fio numjobs exceeds maximum allowed limit")
         power = " kmgtep".index(size[2].lower() or " ")
-        unit = 1000 if (size[3] or "").lower() == "ib" else 1024  # fio's default kb_base
+        unit = 1000 if (size[3] or "").lower() == "b" else 1024  # fio's default kb_base
         size_bytes = int(size[1]) * unit**power
         filename = job.get("filename")
         if filename is None:
