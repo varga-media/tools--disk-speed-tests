@@ -864,6 +864,8 @@ class SystemHealthChecker:
     
     def _determine_overall_status(self, results: List[HealthCheckResult]) -> str:
         """Determine overall system health status."""
+        if not results:
+            return "unknown"
         if any(r.status == HealthStatus.CRITICAL for r in results):
             return "critical"
         elif any(r.status == HealthStatus.WARNING for r in results):
