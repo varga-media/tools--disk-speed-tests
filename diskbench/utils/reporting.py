@@ -35,6 +35,8 @@ def decode_report(content):
     if len(content) > _MAX_REPORT_BYTES:
         raise ValueError("Benchmark report exceeds maximum allowed size")
     try:
+        if isinstance(content, bytes):
+            content = content.decode("utf-8")
         parsed = json.loads(
             content, object_pairs_hook=_unique_fields,
             parse_float=_finite_float, parse_constant=_finite_float,
