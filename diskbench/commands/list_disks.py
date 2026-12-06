@@ -260,13 +260,18 @@ class ListDisksCommand:
         Returns:
             True if suitable for testing
         """
+        if not isinstance(disk, dict):
+            return False
+
         # Must be writable
         if not disk.get('writable', False):
             return False
 
         # Must have sufficient free space (at least 1GB)
         free_space = disk.get('free_space', 0)
-        if free_space < 1024 * 1024 * 1024:  # 1GB
+        if isinstance(free_space, bool) or not isinstance(free_space, (int, float)):
+            return False
+        if not math.isfinite(free_space) or free_space < 1024 * 1024 * 1024:  # 1GB
             return False
 
         # Avoid system-critical mounts
