@@ -5,7 +5,8 @@
 
 DiskBenchApp.prototype.callBridgeAPI = async function(endpoint, options = {}) {
     const url = DiskBenchApp.BRIDGE_URL + endpoint;
-    const timeoutMs = options.timeout || DiskBenchApp.API_TIMEOUT_MS;
+    const opts = (options && typeof options === 'object') ? options : {};
+    const timeoutMs = opts.timeout || DiskBenchApp.API_TIMEOUT_MS;
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -15,7 +16,7 @@ DiskBenchApp.prototype.callBridgeAPI = async function(endpoint, options = {}) {
         signal: controller.signal
     };
 
-    const mergedOptions = { ...defaultOptions, ...options };
+    const mergedOptions = { ...defaultOptions, ...opts };
     delete mergedOptions.timeout;
 
     if (mergedOptions.body && !mergedOptions.method) {
