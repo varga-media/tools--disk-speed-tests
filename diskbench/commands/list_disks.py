@@ -343,7 +343,8 @@ class ListDisksCommand:
                 'TB': 1024 ** 4
             }
 
-            return int(size * multipliers.get(unit, 1))
+            multiplier = multipliers.get(unit)
+            return int(size * multiplier) if multiplier is not None else 0
 
         except (ValueError, IndexError):
             return 0

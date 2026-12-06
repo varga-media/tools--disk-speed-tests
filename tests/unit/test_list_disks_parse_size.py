@@ -18,6 +18,9 @@ class TestListDisksParseSize(unittest.TestCase):
         self.assertEqual(self.cmd._parse_size("nan GB"), 0)
         self.assertEqual(self.cmd._parse_size("-5 GB"), 0)
 
+    def test_parse_size_unknown_unit_returns_zero(self):
+        self.assertEqual(self.cmd._parse_size("2 PB"), 0)
+
     def test_parse_size_valid_and_malformed_inputs(self):
         cases = [
             ("512 B", 512),
