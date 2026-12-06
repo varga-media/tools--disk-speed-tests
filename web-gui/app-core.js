@@ -286,13 +286,14 @@ class DiskBenchApp {
     }
 
     getTestDisplayName(testType) {
+        if (typeof testType !== 'string' || !testType.trim()) return 'Unknown Test';
         const names = {
             'quick_max_speed': 'Quick Max Speed Test',
             'qlab_prores_422_show': 'ProRes 422 Show Simulation',
             'qlab_prores_hq_show': 'ProRes HQ Show Simulation',
             'thermal_maximum_analyser': 'Thermal Maximum Analyser'
         };
-        return names[testType] || testType;
+        return Object.prototype.hasOwnProperty.call(names, testType) ? names[testType] : testType;
     }
 
     sanitizeForFileName(name) {
