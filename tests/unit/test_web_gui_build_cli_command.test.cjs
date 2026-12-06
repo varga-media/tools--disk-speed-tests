@@ -69,3 +69,14 @@ test('buildCliCommand happy path preserves standard disk path and mapped test id
         /^python diskbench\/main\.py --test prores_422_real --disk '\/Volumes\/Studio NVMe' --size 20 --output '\/tmp\/diskbench_prores_422_real_[^']+\.json' --json --progress$/,
     );
 });
+
+test('buildCliCommand ignores Object.prototype properties when mapping test ids', () => {
+    for (const protoKey of ['toString', 'constructor']) {
+        const app = loadAppContext({ device: '/Volumes/NVMe', testType: protoKey, testSize: 10 });
+        const cli = app.buildCliCommand({});
+        assert.match(
+            cli,
+            new RegExp(`^python diskbench\\/main\\.py --test ${protoKey} --disk '\\/Volumes\\/NVMe' --size 10 --output '\\/tmp\\/diskbench_${protoKey}_[^']+\\.json' --json --progress$`),
+        );
+    }
+});

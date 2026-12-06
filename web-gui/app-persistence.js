@@ -112,7 +112,7 @@ DiskBenchApp.prototype.buildCliCommand = function(results) {
         'quick_max_speed': 'quick_max_mix', 'qlab_prores_422_show': 'prores_422_real',
         'qlab_prores_hq_show': 'prores_422_hq_real', 'thermal_maximum_analyser': 'thermal_maximum'
     };
-    const diskbenchTest = map[selected] || selected;
+    const diskbenchTest = Object.prototype.hasOwnProperty.call(map, selected) ? map[selected] : selected;
     const sizeGb = this.testSize || results?.params?.size_gb || 10;
     const ts = new Date().toISOString().replace(/[:.]/g, '-');
     const outputFile = `/tmp/diskbench_${diskbenchTest}_${ts}.json`;
