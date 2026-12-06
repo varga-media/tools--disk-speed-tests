@@ -83,7 +83,7 @@ class ListDisksCommand:
             device_path = self._get_device_path(mount_point)
 
             enhanced = {
-                'name': disk.get('name', 'Unknown'),
+                'name': disk['name'] if isinstance(disk.get('name'), str) else 'Unknown',
                 'device': device_path or mount_point,
                 'mount_point': mount_point,
                 'size': self._format_size(disk.get('size', 0)),
