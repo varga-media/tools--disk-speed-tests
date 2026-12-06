@@ -245,12 +245,19 @@ class ListDisksCommand:
         Returns:
             Device type string
         """
-        media_type = info.get('Media Type', '').lower()
-        device_name = info.get('Device / Media Name', '').lower()
+        if not isinstance(info, dict):
+            return 'HDD'
+
+        raw_media_type = info.get('Media Type')
+        media_type = raw_media_type.lower() if isinstance(raw_media_type, str) else ''
+        raw_device_name = info.get('Device / Media Name')
+        device_name = raw_device_name.lower() if isinstance(raw_device_name, str) else ''
+        raw_location = info.get('Device Location')
+        device_location = raw_location.lower() if isinstance(raw_location, str) else ''
 
         if 'ssd' in media_type or 'ssd' in device_name or 'flash' in media_type:
             return 'SSD'
-        elif 'external' in info.get('Device Location', '').lower():
+        elif 'external' in device_location:
             return 'External'
         else:
             return 'HDD'
