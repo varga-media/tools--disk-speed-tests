@@ -6,6 +6,7 @@ and operation timing with contextual information.
 """
 import logging
 import json
+import math
 import time
 import psutil
 import os
@@ -347,7 +348,13 @@ class PerformanceMonitor:
         if metric_name not in self.metrics:
             return {'error': f'Metric {metric_name} not found'}
         
-        values = [m['value'] for m in self.metrics[metric_name]]
+        values = [
+            m['value']
+            for m in self.metrics[metric_name]
+            if isinstance(m.get('value'), (int, float))
+            and not isinstance(m.get('value'), bool)
+            and math.isfinite(m['value'])
+        ]
         
         if not values:
             return {'error': 'No values for metric'}
