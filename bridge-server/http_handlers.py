@@ -205,7 +205,8 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
             try:
                 tp['duration'] = int(qp['duration'][0])
             except ValueError:
-                pass
+                self._send_error(400, 'Invalid duration parameter')
+                return
         self._send_json_response(self.bridge.run_direct_fio_test(tp))
 
     def _handle_detect_fio_shm(self):
