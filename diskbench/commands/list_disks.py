@@ -286,11 +286,16 @@ class ListDisksCommand:
         Returns:
             Formatted size string
         """
-        if size_bytes == 0:
+        if isinstance(size_bytes, bool) or size_bytes is None:
+            return "0 B"
+        try:
+            size = float(size_bytes)
+        except (TypeError, ValueError):
+            return "0 B"
+        if not math.isfinite(size) or size <= 0:
             return "0 B"
 
         units = ['B', 'KB', 'MB', 'GB', 'TB']
-        size = float(size_bytes)
         unit_index = 0
 
         while size >= 1024 and unit_index < len(units) - 1:
