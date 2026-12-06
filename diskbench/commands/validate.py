@@ -71,7 +71,9 @@ class ValidateCommand:
             # Check macOS version
             version = platform.mac_ver()[0]
             if version:
-                major, minor = map(int, version.split('.')[:2])
+                parts = version.split('.')
+                major = int(parts[0])
+                minor = int(parts[1]) if len(parts) > 1 else 0
                 if major < 10 or (major == 10 and minor < 14):
                     return {
                         'passed': False,
