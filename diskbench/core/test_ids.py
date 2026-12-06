@@ -46,14 +46,14 @@ class TestId(str, Enum):
         """
         try:
             return cls(value)  # Try direct lookup first
-        except ValueError:
+        except (ValueError, TypeError):
             pass
 
         # Try legacy lookup
         try:
             canonical = _legacy_mapping[value]
             return cls(canonical)
-        except KeyError:
+        except (KeyError, TypeError):
             known_ids = [member.value for member in cls]
             legacy_ids = list(_legacy_mapping.keys())
             raise KeyError(
