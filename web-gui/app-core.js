@@ -256,17 +256,17 @@ class DiskBenchApp {
 
     getPerformanceClass(p) {
         const map = { 'excellent': 'excellent', 'good': 'warning', 'fair': 'warning', 'poor': 'danger' };
-        return map[p] || 'warning';
+        return Object.prototype.hasOwnProperty.call(map, p) ? map[p] : 'warning';
     }
 
     getPerformanceMessage(p) {
         const map = { 'excellent': '✅ Excellent for QLab', 'good': '✅ Good for QLab', 'fair': '⚠️ Fair for QLab', 'poor': '❌ Poor for QLab' };
-        return map[p] || '❓ Unknown Performance';
+        return Object.prototype.hasOwnProperty.call(map, p) ? map[p] : '❓ Unknown Performance';
     }
 
     getPerformanceIcon(p) {
         const map = { 'excellent': '✅', 'good': '✅', 'fair': '⚠️', 'poor': '❌' };
-        return map[p] || '❓';
+        return Object.prototype.hasOwnProperty.call(map, p) ? map[p] : '❓';
     }
 
     getLatencyClass(latency) {
