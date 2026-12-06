@@ -117,4 +117,18 @@ test('startTest defaults currentTestDuration to 0 when omitted and skips polling
     assert.equal(errCtx.app.currentTestId, null);
     assert.deepEqual(errCtx.polledIds, []);
     assert.equal(errCtx.elements.get('startTest').classList.contains('hidden'), false);
+    assert.equal(errCtx.app.lastProgress.msg, 'Test failed: Test already running');
+    assert.equal(errCtx.app.lastDetails, 'Error: Test already running');
+});
+
+test('startTest handles null or undefined bridge responses with fallback error message', async () => {
+    for (const emptyResponse of [null, undefined]) {
+        const ctx = loadAppContext(emptyResponse);
+        await ctx.app.startTest();
+        assert.equal(ctx.app.isTestRunning, false);
+        assert.equal(ctx.app.currentTestId, null);
+        assert.deepEqual(ctx.polledIds, []);
+        assert.equal(ctx.app.lastProgress.msg, 'Test failed: Failed to start test');
+        assert.equal(ctx.app.lastDetails, 'Error: Failed to start test');
+    }
 });

@@ -63,7 +63,7 @@ DiskBenchApp.prototype.startTest = async function() {
             this.updateProgressDetails('Test is now running in background. Polling for updates...');
             this.pollTestStatus(this.currentTestId);
         } else {
-            throw new Error(result.error || 'Failed to start test');
+            throw new Error((result && result.error) || 'Failed to start test');
         }
     } catch (error) {
         console.error('Test failed:', error);
