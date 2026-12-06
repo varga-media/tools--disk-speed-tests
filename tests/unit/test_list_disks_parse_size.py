@@ -36,6 +36,9 @@ class TestListDisksParseSize(unittest.TestCase):
             with self.subTest(raw=raw):
                 self.assertEqual(self.cmd._parse_size(raw), expected)
 
+    def test_parse_size_overflow_returns_zero(self):
+        self.assertEqual(self.cmd._parse_size("1e308 TB"), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

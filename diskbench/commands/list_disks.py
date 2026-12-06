@@ -346,7 +346,7 @@ class ListDisksCommand:
             multiplier = multipliers.get(unit)
             return int(size * multiplier) if multiplier is not None else 0
 
-        except (ValueError, IndexError):
+        except (ValueError, IndexError, OverflowError):
             return 0
 
     def _get_timestamp(self) -> str:
