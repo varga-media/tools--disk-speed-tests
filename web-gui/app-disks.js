@@ -34,13 +34,17 @@ DiskBenchApp.prototype.renderDiskList = function(disks) {
     const diskList = document.getElementById('diskList');
     const template = document.getElementById('disk-item-template');
 
-    if (!disks || disks.length === 0) {
+    const suitableDisks = Array.isArray(disks)
+        ? disks.filter(disk => disk && disk.suitable_for_testing)
+        : [];
+
+    if (suitableDisks.length === 0) {
         diskList.innerHTML = '<div class="loading"><i class="fas fa-info-circle"></i> No suitable disks found for testing.</div>';
         return;
     }
 
     diskList.innerHTML = '';
-    disks.filter(disk => disk.suitable_for_testing).forEach(disk => {
+    suitableDisks.forEach(disk => {
         const clone = template.content.cloneNode(true);
         const diskItem = clone.querySelector('.disk-item');
         diskItem.dataset.diskPath = disk.device;
