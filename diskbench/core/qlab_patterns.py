@@ -269,7 +269,7 @@ class QLabTestPatterns:
         if isinstance(test_id, str):
             test_id = TestId.from_legacy(test_id)
 
-        if test_id not in self.patterns:
+        if not isinstance(test_id, TestId) or test_id not in self.patterns:
             valid_ids = ', '.join(e.value for e in TestId)
             raise KeyError(
                 f"Test ID '{test_id}' not found. Valid test IDs are: {valid_ids}"
