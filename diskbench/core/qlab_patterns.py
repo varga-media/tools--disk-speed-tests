@@ -322,6 +322,10 @@ class QLabTestPatterns:
         if isinstance(test_id, str):
             test_id = TestId.from_legacy(test_id)
 
+        if not isinstance(test_id, TestId):
+            valid_ids = ', '.join(e.value for e in TestId)
+            raise ValueError(f"Invalid TestId: '{test_id}'. Valid TestIds are: {valid_ids}")
+
         return self.test_display_labels.get(test_id, test_id.value)
 
     def analyze_results(self, test_mode: 'TestId | str', fio_results: dict) -> dict:
