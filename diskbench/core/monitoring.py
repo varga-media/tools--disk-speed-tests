@@ -36,7 +36,7 @@ class JSONFormatter(logging.Formatter):
             log_data['exception'] = self.formatException(record.exc_info)
         
         # Add extra fields from record
-        if hasattr(record, 'extra_fields'):
+        if hasattr(record, 'extra_fields') and isinstance(record.extra_fields, dict):
             extra = dict(record.extra_fields)
             # Avoid timestamp collisions by mapping metric timestamps to event_ts
             if 'timestamp' in extra and 'event_ts' not in extra:
