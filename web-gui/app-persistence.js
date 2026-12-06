@@ -6,11 +6,13 @@
 DiskBenchApp.prototype.loadPersistedState = function() {
     try {
         const aliasRaw = localStorage.getItem('diskbench:aliases');
-        this.diskAliases = aliasRaw ? JSON.parse(aliasRaw) : {};
+        const parsedAliases = aliasRaw ? JSON.parse(aliasRaw) : {};
+        this.diskAliases = (parsedAliases && typeof parsedAliases === 'object' && !Array.isArray(parsedAliases)) ? parsedAliases : {};
     } catch (e) { this.diskAliases = {}; }
     try {
         const lastRaw = localStorage.getItem('diskbench:lastRun');
-        this.lastRunParams = lastRaw ? JSON.parse(lastRaw) : null;
+        const parsedLast = lastRaw ? JSON.parse(lastRaw) : null;
+        this.lastRunParams = (parsedLast && typeof parsedLast === 'object' && !Array.isArray(parsedLast)) ? parsedLast : null;
     } catch (e) { this.lastRunParams = null; }
 };
 
