@@ -209,8 +209,13 @@ class ListDisksCommand:
         Returns:
             Disk type string
         """
-        name = disk.get('name', '').lower()
-        mount_point = disk.get('mount_point', '')
+        if not isinstance(disk, dict):
+            return 'HDD'
+
+        raw_name = disk.get('name')
+        name = raw_name.lower() if isinstance(raw_name, str) else ''
+        raw_mount_point = disk.get('mount_point')
+        mount_point = raw_mount_point if isinstance(raw_mount_point, str) else ''
 
         # Check for common SSD indicators
         if any(indicator in name for indicator in ['ssd', 'flash', 'nvme']):
