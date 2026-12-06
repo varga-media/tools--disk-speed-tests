@@ -40,6 +40,27 @@ class TestQLabPatternsGetTestConfig(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.patterns.get_test_config('unknown_pattern')
 
+    def test_from_legacy_keeps_valid_legacy_alias(self):
+        aliases = {
+            'quick_max_speed': TestId.QUICK_MAX_MIX,
+            'qlab_prores_422_show': TestId.PRORES_422_REAL,
+            'qlab_prores_hq_show': TestId.PRORES_422_HQ_REAL,
+            'max_sustained': TestId.THERMAL_MAXIMUM,
+        }
+        for alias, expected in aliases.items():
+            with self.subTest(alias=alias):
+                self.assertIs(TestId.from_legacy(alias), expected)
+                self.assertEqual(
+                    self.patterns.get_test_config(alias)['name'],
+                    self.patterns.get_test_config(expected)['name'],
+                )
+
+    def test_from_legacy_rejects_empty_and_non_string_inputs(self):
+        for invalid_id in ('', None, [], {}):
+            with self.subTest(invalid_id=invalid_id):
+                with self.assertRaisesRegex(ValueError, 'Invalid TestId'):
+                    TestId.from_legacy(invalid_id)
+
 
 if __name__ == '__main__':
     unittest.main()

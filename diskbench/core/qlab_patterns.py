@@ -24,9 +24,15 @@ class TestId(Enum):
         Raises:
             ValueError: If the string does not match any TestId
         """
+        legacy_aliases = {
+            'quick_max_speed': 'quick_max_mix',
+            'qlab_prores_422_show': 'prores_422_real',
+            'qlab_prores_hq_show': 'prores_422_hq_real',
+            'max_sustained': 'thermal_maximum',
+        }
         try:
-            return TestId(value)
-        except ValueError:
+            return TestId(legacy_aliases.get(value, value))
+        except (TypeError, ValueError):
             valid_ids = ', '.join([e.value for e in TestId])
             raise ValueError(f"Invalid TestId: '{value}'. Valid TestIds are: {valid_ids}")
 
