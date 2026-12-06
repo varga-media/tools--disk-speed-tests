@@ -3,15 +3,9 @@
 import sys
 import types
 import unittest
+from unittest.mock import patch
 
-if "psutil" not in sys.modules:
-    sys.modules["psutil"] = types.ModuleType("psutil")
-
-from diskbench.core.health_checks import (
-    HealthCheckResult,
-    HealthStatus,
-    SystemHealthChecker,
-)
+HealthCheckResult = HealthStatus = SystemHealthChecker = None
 
 
 def _make_result(name: str, status: HealthStatus) -> HealthCheckResult:
@@ -26,6 +20,22 @@ def _make_result(name: str, status: HealthStatus) -> HealthCheckResult:
 
 
 class TestDetermineOverallStatus(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        global HealthCheckResult, HealthStatus, SystemHealthChecker
+        psutil_stub = types.ModuleType("psutil")
+        with patch.dict(sys.modules, {"psutil": psutil_stub}):
+            from diskbench.core.health_checks import (
+                HealthCheckResult,
+                HealthStatus,
+                SystemHealthChecker,
+            )
+            globals().update(
+                HealthCheckResult=HealthCheckResult,
+                HealthStatus=HealthStatus,
+                SystemHealthChecker=SystemHealthChecker,
+            )
+
     def setUp(self):
         self.checker = SystemHealthChecker()
 

@@ -3,16 +3,24 @@
 import sys
 import types
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
-if "psutil" not in sys.modules:
-    _psutil = types.ModuleType("psutil")
-    _psutil.disk_partitions = lambda: []
-    _psutil.disk_usage = lambda path: SimpleNamespace(total=0, used=0, free=0)
-    sys.modules["psutil"] = _psutil
 
-from diskbench.core.health_checks import HealthStatus, SystemHealthChecker
+HealthStatus = SystemHealthChecker = None
+
+
+@pytest.fixture(autouse=True)
+def load_health_checks_with_psutil_stub():
+    global HealthStatus, SystemHealthChecker
+    psutil_stub = types.ModuleType("psutil")
+    psutil_stub.disk_partitions = lambda: []
+    psutil_stub.disk_usage = lambda path: SimpleNamespace(total=0, used=0, free=0)
+    with patch.dict(sys.modules, {"psutil": psutil_stub}):
+        from diskbench.core.health_checks import HealthStatus, SystemHealthChecker
+        globals().update(HealthStatus=HealthStatus, SystemHealthChecker=SystemHealthChecker)
+        yield
 
 
 def test_check_disk_health_skips_zero_total_virtual_mount_without_crashing(monkeypatch):
