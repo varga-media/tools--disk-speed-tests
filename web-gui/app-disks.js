@@ -183,7 +183,8 @@ DiskBenchApp.prototype.renderTestOptions = function(testsById, order) {
 DiskBenchApp.prototype.loadCustomTests = function() {
     try {
         const stored = localStorage.getItem('qlab_custom_tests');
-        this.customTests = stored ? JSON.parse(stored) : {};
+        const parsed = stored ? JSON.parse(stored) : {};
+        this.customTests = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
     } catch (e) {
         console.error('Failed to load custom tests', e);
         this.customTests = {};
