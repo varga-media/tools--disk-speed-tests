@@ -173,6 +173,8 @@ def get_disk_info() -> Dict[str, Any]:
 
         if result.returncode == 0:
             storage_data = json.loads(result.stdout)
+            if not isinstance(storage_data, dict):
+                raise TypeError("system_profiler storage data must be an object")
             if 'SPStorageDataType' in storage_data:
                 for storage in storage_data['SPStorageDataType']:
                     if not isinstance(storage, dict):
