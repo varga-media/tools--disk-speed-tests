@@ -118,11 +118,13 @@ DiskBenchApp.prototype.renderTestOptions = function(testsById, order) {
     const template = document.getElementById('test-option-template');
     if (!container || !template) return;
 
-    this.testsCatalog = { tests: testsById, order };
+    const safeTests = (testsById && typeof testsById === 'object' && !Array.isArray(testsById)) ? testsById : {};
+    const safeOrder = Array.isArray(order) ? order : [];
+    this.testsCatalog = { tests: safeTests, order: safeOrder };
     container.innerHTML = '';
 
-    order.forEach(id => {
-        const t = testsById[id] || {};
+    safeOrder.forEach(id => {
+        const t = (safeTests[id] && typeof safeTests[id] === 'object') ? safeTests[id] : {};
         const clone = template.content.cloneNode(true);
         const radio = clone.querySelector('input[type="radio"]');
         radio.value = id;
