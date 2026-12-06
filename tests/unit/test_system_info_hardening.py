@@ -37,6 +37,14 @@ def test_parse_size_fallback_preserves_plain_suffixes_and_integers(raw, expected
     assert system_info._parse_size_fallback(raw) == expected
 
 
+@pytest.mark.parametrize(
+    "raw",
+    [None, 123, "", "   ", "infG", "-infG", "nanG", "1e309G", "-5G", "-100"],
+)
+def test_parse_size_fallback_rejects_non_string_non_finite_and_negative_inputs(raw):
+    assert system_info._parse_size_fallback(raw) == 0
+
+
 def test_get_disk_info_fallback_parses_macos_9col_df_with_iec_and_spaced_mount_point(monkeypatch):
     # Authentic macOS `df -h` output has 9 columns (including iused, ifree, %iused).
     df_output = (

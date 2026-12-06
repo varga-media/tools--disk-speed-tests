@@ -2,6 +2,7 @@
 System information utilities for diskbench helper binary.
 """
 
+import math
 import os
 import platform
 import subprocess
@@ -70,6 +71,8 @@ def _parse_size_fallback(size_str: str) -> int:
     Parse size string from df -h to bytes.
     Handles G, T, M, K, B and IEC (Gi, Ti, Mi, Ki, Bi) suffixes.
     """
+    if not isinstance(size_str, str):
+        return 0
     try:
         size_str = size_str.strip().upper()
         for suffix, multiplier in (
@@ -80,8 +83,10 @@ def _parse_size_fallback(size_str: str) -> int:
             ('BI', 1), ('B', 1),
         ):
             if size_str.endswith(suffix):
-                return int(float(size_str[:-len(suffix)]) * multiplier)
-        return int(size_str)
+                value = float(size_str[:-len(suffix)]) * multiplier
+                return int(value) if math.isfinite(value) and value >= 0 else 0
+        value = int(size_str)
+        return value if value >= 0 else 0
     except ValueError:
         return 0  # Return 0 if parsing fails
 
