@@ -147,6 +147,7 @@ DiskBenchApp.prototype.renderTestOptions = function(testsById, order) {
     // Custom tests
     if (this.customTests) {
         Object.entries(this.customTests).forEach(([id, test]) => {
+            if (!test || typeof test !== 'object' || !test.params || typeof test.params !== 'object') return;
             const clone = template.content.cloneNode(true);
             const radio = clone.querySelector('input[type="radio"]');
             radio.value = id;
