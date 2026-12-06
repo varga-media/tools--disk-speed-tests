@@ -310,7 +310,7 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
             self._send_error(403, 'Forbidden')
             return
         ct_map = {'.css': 'text/css', '.js': 'application/javascript', '.html': 'text/html'}
-        ct = ct_map.get(os.path.splitext(file_path)[1], 'application/octet-stream')
+        ct = ct_map.get(os.path.splitext(file_path)[1].lower(), 'application/octet-stream')
         self._serve_file(full, ct)
 
     def _serve_file(self, file_path, content_type):
