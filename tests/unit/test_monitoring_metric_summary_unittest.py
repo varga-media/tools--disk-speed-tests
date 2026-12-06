@@ -1,4 +1,5 @@
 import importlib
+import math
 import sys
 import tempfile
 import types
@@ -86,6 +87,27 @@ class TestMonitoringMetricSummary(unittest.TestCase):
 
             missing = monitor.get_metric_summary("does_not_exist")
             self.assertEqual(missing, {"error": "Metric does_not_exist not found"})
+
+    def test_get_metric_summary_does_not_overflow_finite_average(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            monitor = self._create_monitor(tmpdir)
+            monitor.log_metric("large_metric", 1e308)
+            monitor.log_metric("large_metric", 1e308)
+
+            summary = monitor.get_metric_summary("large_metric")
+
+            self.assertTrue(math.isfinite(summary["avg"]), summary)
+            self.assertEqual(summary["avg"], 1e308)
+
+    def test_get_metric_summary_zero_values_keep_zero_average(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            monitor = self._create_monitor(tmpdir)
+            monitor.log_metric("zero_metric", 0.0)
+            monitor.log_metric("zero_metric", 0)
+
+            summary = monitor.get_metric_summary("zero_metric")
+
+            self.assertEqual(summary["avg"], 0.0)
 
 
 if __name__ == "__main__":

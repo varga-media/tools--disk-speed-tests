@@ -358,12 +358,18 @@ class PerformanceMonitor:
         
         if not values:
             return {'error': 'No values for metric'}
+
+        scale = max(abs(value) for value in values)
+        average = (
+            scale * (sum(value / scale for value in values) / len(values))
+            if scale else 0.0
+        )
         
         return {
             'count': len(values),
             'min': min(values),
             'max': max(values),
-            'avg': sum(values) / len(values),
+            'avg': average,
             'latest': values[-1] if values else None,
             'unit': self.metrics[metric_name][-1].get('unit') if self.metrics[metric_name] else None
         }
