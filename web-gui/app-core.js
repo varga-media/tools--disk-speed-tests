@@ -206,10 +206,14 @@ class DiskBenchApp {
     }
 
     switchTab(tabId) {
+        if (typeof tabId !== 'string' || !tabId) return;
+        const targetSection = document.getElementById(`${tabId}Section`);
+        const targetTab = document.getElementById(`${tabId}Tab`);
+        if (!targetSection || !targetTab) return;
         document.querySelectorAll('.tab-content').forEach(s => s.classList.add('hidden'));
-        document.getElementById(`${tabId}Section`).classList.remove('hidden');
+        targetSection.classList.remove('hidden');
         document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
-        document.getElementById(`${tabId}Tab`).classList.add('active');
+        targetTab.classList.add('active');
         this.currentTab = tabId;
         if (tabId === 'setup') this.updateSetupUI();
     }
