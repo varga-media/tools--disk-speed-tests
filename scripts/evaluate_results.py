@@ -134,7 +134,10 @@ def _extract_summary_from_fio(data: Dict[str, Any]) -> Dict[str, Any]:
 def _metric(value, name):
     if isinstance(value, bool):
         raise ValueError(f"{name} must be a non-negative, finite number")
-    number = float(value)
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError) as error:
+        raise ValueError(f"{name} must be a non-negative, finite number") from error
     if not math.isfinite(number) or number < 0:
         raise ValueError(f"{name} must be a non-negative, finite number")
     return number
