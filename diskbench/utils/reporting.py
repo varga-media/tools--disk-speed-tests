@@ -32,7 +32,8 @@ _MAX_REPORT_BYTES = 16 * 1024 * 1024
 def decode_report(content):
     if not isinstance(content, (str, bytes)):
         raise ValueError("Benchmark report content must be str or bytes")
-    if len(content) > _MAX_REPORT_BYTES:
+    content_size = len(content) if isinstance(content, bytes) else len(content.encode("utf-8", errors="surrogatepass"))
+    if content_size > _MAX_REPORT_BYTES:
         raise ValueError("Benchmark report exceeds maximum allowed size")
     try:
         if isinstance(content, bytes):
