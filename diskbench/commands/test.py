@@ -3,6 +3,7 @@ Test command for diskbench helper binary.
 """
 
 import logging
+import math
 import os
 import warnings
 from typing import Dict, Any, Optional, List
@@ -300,7 +301,13 @@ class DiskTestCommand:
 
         def _metric(key: str) -> float:
             val = summary.get(key, 0)
-            return float(val) if isinstance(val, (int, float)) and not isinstance(val, bool) else 0.0
+            if isinstance(val, bool) or not isinstance(val, (int, float)):
+                return 0.0
+            try:
+                num = float(val)
+            except OverflowError:
+                return 0.0
+            return num if math.isfinite(num) else 0.0
 
         analysis = {
             'performance_class': 'unknown',
