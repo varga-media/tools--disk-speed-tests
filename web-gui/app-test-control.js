@@ -117,7 +117,7 @@ DiskBenchApp.prototype.handleTestStopped = function(message) {
 DiskBenchApp.prototype.checkForActiveTest = function() {
     this.callBridgeAPI('/api/test/current')
         .then(result => {
-            if (result.success && result.test_running) {
+            if (result && result.success && result.test_running && result.test_info) {
                 this.isTestRunning = true;
                 this.currentTestId = result.test_info.test_id;
                 this.currentTestDuration = result.test_info.estimated_duration || 0;
