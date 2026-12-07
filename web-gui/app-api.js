@@ -176,6 +176,10 @@ DiskBenchApp.prototype.recordPollFailure = function(testId, errorMessage) {
 
 DiskBenchApp.prototype.resetCircuitBreaker = function() {
     const cb = this.circuitBreaker;
+    if (cb.pollTimerId) {
+        clearTimeout(cb.pollTimerId);
+        cb.pollTimerId = null;
+    }
     cb.state = 'closed';
     cb.consecutiveFailures = 0;
     cb.totalFailures = 0;
