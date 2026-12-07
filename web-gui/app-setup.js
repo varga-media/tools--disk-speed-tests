@@ -161,7 +161,10 @@ DiskBenchApp.prototype.showSetupError = function(message) {
 
 DiskBenchApp.prototype.showDisconnectedCleanupUI = function(testInfo) {
     console.warn('Disconnected test detected:', testInfo);
-    this.updateProgress(0, `Test ${testInfo.test_id || 'unknown'} was disconnected. Clean up to start a new test.`);
-    document.getElementById('progressSection').classList.remove('hidden');
-    document.getElementById('stopTest').classList.remove('hidden');
+    const testId = (testInfo && typeof testInfo === 'object' && testInfo.test_id) ? testInfo.test_id : 'unknown';
+    this.updateProgress(0, `Test ${testId} was disconnected. Clean up to start a new test.`);
+    const progressSection = document.getElementById('progressSection');
+    if (progressSection) progressSection.classList.remove('hidden');
+    const stopTest = document.getElementById('stopTest');
+    if (stopTest) stopTest.classList.remove('hidden');
 };
