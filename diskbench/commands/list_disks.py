@@ -307,7 +307,7 @@ class ListDisksCommand:
             return "0 B"
         try:
             size = float(size_bytes)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return "0 B"
         if not math.isfinite(size) or size <= 0:
             return "0 B"
