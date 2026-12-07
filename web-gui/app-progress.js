@@ -16,20 +16,21 @@ DiskBenchApp.prototype.updateProgressDetails = function(details) {
 };
 
 DiskBenchApp.prototype.updateEnhancedProgress = function(testInfo) {
-    if (!testInfo) return;
+    if (!testInfo || typeof testInfo !== 'object') return;
 
-    const progress = testInfo.progress || 0;
-    const elapsedTime = testInfo.elapsed_time || 0;
-    const remainingTime = testInfo.remaining_time || 0;
-    const estimatedDuration = testInfo.estimated_duration || this.currentTestDuration;
+    const toFiniteNonNegative = (value, fallback = 0) => {
+        const numeric = typeof value === 'number' ? value : Number.parseFloat(value);
+        return Number.isFinite(numeric) && numeric >= 0 ? numeric : fallback;
+    };
 
-    if (testInfo.estimated_duration) this.currentTestDuration = testInfo.estimated_duration;
+    const rawEstimated = toFiniteNonNegative(testInfo.estimated_duration, 0);
+    if (rawEstimated > 0) this.currentTestDuration = rawEstimated;
 
-    const validElapsed = Math.max(0, elapsedTime);
-    const validRemaining = Math.max(0, remainingTime);
-    const validEstimated = Math.max(0, estimatedDuration);
+    const validElapsed = toFiniteNonNegative(testInfo.elapsed_time, 0);
+    const validRemaining = toFiniteNonNegative(testInfo.remaining_time, 0);
+    const validEstimated = rawEstimated > 0 ? rawEstimated : toFiniteNonNegative(this.currentTestDuration, 0);
 
-    const validProgress = Math.max(0, Math.min(100, progress));
+    const validProgress = Math.min(100, toFiniteNonNegative(testInfo.progress, 0));
     if (Math.abs(validProgress - (this.lastValidProgress || 0)) > 0.5) {
         const phaseMessage = testInfo.test_phase_name || `Test running... ${validProgress.toFixed(1)}%`;
         this.updateProgress(validProgress, phaseMessage);
