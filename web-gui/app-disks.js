@@ -208,6 +208,9 @@ DiskBenchApp.prototype.saveCustomTest = function() {
         target_rate: document.getElementById('customTargetRate').value.trim()
     };
 
+    if (!this.customTests || typeof this.customTests !== 'object' || Array.isArray(this.customTests)) {
+        this.customTests = {};
+    }
     const id = 'custom_' + Date.now();
     this.customTests[id] = { id, name, params };
     localStorage.setItem('qlab_custom_tests', JSON.stringify(this.customTests));
