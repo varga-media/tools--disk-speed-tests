@@ -4,7 +4,7 @@
  */
 
 DiskBenchApp.prototype.startTest = async function() {
-    if (!this.selectedDisk || this.isTestRunning) return;
+    if (!this.selectedDisk || typeof this.selectedTestType !== 'string' || !this.selectedTestType || this.isTestRunning) return;
 
     this.isTestRunning = true;
     this.testResults = null;
