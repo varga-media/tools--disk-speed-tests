@@ -322,7 +322,7 @@ class SystemHealthChecker:
             try:
                 load_avg = os.getloadavg()
                 load_avg_1min = load_avg[0]
-                load_avg_normalized = (load_avg_1min / cpu_count) * 100
+                load_avg_normalized = (load_avg_1min / cpu_count) * 100 if cpu_count else None
             except (OSError, AttributeError):
                 load_avg = None
                 load_avg_normalized = None
