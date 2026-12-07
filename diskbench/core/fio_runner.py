@@ -403,12 +403,14 @@ class FioRunner:
             summary['total_runtime'] = max(summary['total_runtime'], job.get('job_runtime', 0))
 
             # ---- Latency (ns) ----
-            read_lat = job['read'].get('lat_ns', {}).get('mean', 0)
-            write_lat = job['write'].get('lat_ns', {}).get('mean', 0)
+            read_lat_ns = job['read'].get('lat_ns')
+            write_lat_ns = job['write'].get('lat_ns')
+            read_lat = read_lat_ns.get('mean', 0) if isinstance(read_lat_ns, dict) else 0
+            write_lat = write_lat_ns.get('mean', 0) if isinstance(write_lat_ns, dict) else 0
 
-            if read_lat > 0:
+            if isinstance(read_lat, (int, float)) and not isinstance(read_lat, bool) and read_lat > 0:
                 read_latencies.append(read_lat)
-            if write_lat > 0:
+            if isinstance(write_lat, (int, float)) and not isinstance(write_lat, bool) and write_lat > 0:
                 write_latencies.append(write_lat)
 
         # Average latencies -> ms
