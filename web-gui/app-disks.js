@@ -82,7 +82,8 @@ DiskBenchApp.prototype.selectDisk = function(diskPath, diskInfo) {
         const isMatch = item.dataset?.diskPath === diskPath;
         if (isMatch) item.classList.add('selected');
         else item.classList.remove('selected');
-        item.querySelector('input[type="radio"]').checked = isMatch;
+        const radio = item.querySelector('input[type="radio"]');
+        if (radio) radio.checked = isMatch;
     });
 
     const aliasInput = document.getElementById('diskAliasInput');

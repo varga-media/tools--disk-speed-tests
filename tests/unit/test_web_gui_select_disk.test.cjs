@@ -119,3 +119,23 @@ test('selectDisk happy path selects standard disk item and resets previous selec
     assert.equal(saveAliasBtn.disabled, false);
     assert.equal(getUiUpdated(), 1);
 });
+
+test('selectDisk does not crash when a disk-item lacks a radio input element', () => {
+    const { app, diskItems, aliasInput, saveAliasBtn, getUiUpdated } = loadDiskContext([
+        '/Volumes/NVMe',
+        '/Volumes/Backup',
+    ]);
+    diskItems[0].querySelector = () => null;
+
+    assert.doesNotThrow(() => {
+        app.selectDisk('/Volumes/Backup', { device: '/Volumes/Backup', name: 'Backup' });
+    });
+
+    assert.equal(diskItems[0].classList.contains('selected'), false);
+    assert.equal(diskItems[1].classList.contains('selected'), true);
+    assert.equal(diskItems[1].radio.checked, true);
+    assert.equal(aliasInput.disabled, false);
+    assert.equal(aliasInput.value, 'Studio');
+    assert.equal(saveAliasBtn.disabled, false);
+    assert.equal(getUiUpdated(), 1);
+});
