@@ -26,7 +26,7 @@ class StateManager:
             return None
         try:
             return json.loads(raw)
-        except (ValueError, TypeError) as exc:
+        except (ValueError, TypeError, RecursionError) as exc:
             self.logger.warning(f"Corrupt {field_name} for test {test_id}: {exc}")
             return None
     
