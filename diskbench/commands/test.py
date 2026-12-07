@@ -410,7 +410,7 @@ class DiskTestCommand:
         """Generate basic recommendations."""
         recommendations = []
 
-        performance_class = analysis.get('performance_class', 'unknown')
+        performance_class = analysis.get('performance_class', 'unknown') if isinstance(analysis, dict) else 'unknown'
 
         if performance_class == 'excellent':
             recommendations.append("✅ Excellent disk performance")
