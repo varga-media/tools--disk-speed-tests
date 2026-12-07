@@ -137,3 +137,29 @@ test('renderDiskList happy path renders suitable disks and skips unsuitable ones
     assert.equal(appended[0].metaEl.textContent, 'SSD');
     assert.equal(appended[0].metaEl.className, 'disk-type ssd');
 });
+
+test('renderDiskList handles non-string disk.type without throwing TypeError', () => {
+    const { app, appended } = createRenderContext();
+    app.renderDiskList([
+        {
+            device: '/dev/disk3',
+            name: 'Numeric Type Disk',
+            size: '1 TB',
+            file_system: 'APFS',
+            type: 42,
+            suitable_for_testing: true,
+        },
+        {
+            device: '/dev/disk4',
+            name: 'Null Type Disk',
+            size: '500 GB',
+            file_system: 'ExFAT',
+            type: null,
+            suitable_for_testing: true,
+        },
+    ]);
+
+    assert.equal(appended.length, 2);
+    assert.equal(appended[0].metaEl.className, 'disk-type ');
+    assert.equal(appended[1].metaEl.className, 'disk-type ');
+});

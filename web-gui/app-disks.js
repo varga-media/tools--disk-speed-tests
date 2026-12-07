@@ -69,7 +69,7 @@ DiskBenchApp.prototype.renderDiskList = function(disks) {
 
         const typeEl = clone.querySelector('.disk-meta');
         typeEl.textContent = disk.type;
-        typeEl.className = `disk-type ${disk.type ? disk.type.toLowerCase() : ''}`;
+        typeEl.className = `disk-type ${typeof disk.type === 'string' ? disk.type.toLowerCase() : ''}`;
 
         diskItem.addEventListener('click', () => this.selectDisk(disk.device, disk));
         diskList.appendChild(clone);
