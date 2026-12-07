@@ -216,7 +216,8 @@ DiskBenchApp.prototype.saveCustomTest = function() {
 };
 
 DiskBenchApp.prototype.deleteCustomTest = function(id) {
-    if (this.customTests[id]) {
+    if (typeof id !== 'string' || !id || !this.customTests || typeof this.customTests !== 'object') return;
+    if (Object.prototype.hasOwnProperty.call(this.customTests, id)) {
         delete this.customTests[id];
         localStorage.setItem('qlab_custom_tests', JSON.stringify(this.customTests));
         if (this.selectedTestType === id) this.selectedTestType = null;
