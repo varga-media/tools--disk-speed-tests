@@ -32,14 +32,17 @@ class FIOExecutionError(DiskBenchError):
     """FIO execution failed."""
     
     def __init__(self, message: str, return_code: Optional[int] = None, 
-                 stdout: Optional[str] = None, stderr: Optional[str] = None):
-        context = {
+                 stdout: Optional[str] = None, stderr: Optional[str] = None,
+                 context: Optional[Dict[str, Any]] = None):
+        merged_context = {
             'return_code': return_code,
             'stdout': stdout[:500] if stdout else None,
             'stderr': stderr[:500] if stderr else None
         }
+        if isinstance(context, dict):
+            merged_context.update(context)
         recovery_hint = "Check FIO installation and parameters. Try running with --validate flag."
-        super().__init__(message, context, recovery_hint)
+        super().__init__(message, merged_context, recovery_hint)
 
 
 class DiskNotAvailableError(DiskBenchError):
