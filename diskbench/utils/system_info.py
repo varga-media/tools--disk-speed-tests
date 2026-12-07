@@ -7,6 +7,7 @@ import os
 import platform
 import subprocess
 import json
+import re
 from typing import Dict, Any
 
 
@@ -234,7 +235,8 @@ def get_memory_info() -> Dict[str, Any]:
         result = subprocess.run(['vm_stat'], capture_output=True, text=True, timeout=10)
         if result.returncode == 0:
             lines = result.stdout.strip().split('\n')
-            page_size = 4096  # Default page size for macOS
+            page_size_match = re.search(r'page size of ([0-9]+) bytes', result.stdout, re.IGNORECASE)
+            page_size = int(page_size_match.group(1)) if page_size_match and int(page_size_match.group(1)) > 0 else 4096
 
             # Parse vm_stat output
             stats = {}
