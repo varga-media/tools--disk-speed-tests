@@ -28,7 +28,8 @@ class TestId(str, Enum):
     PRORES_422_HQ_REAL = "prores_422_hq_real"
     THERMAL_MAXIMUM = "thermal_maximum"
 
-    # Make legacy mapping accessible from the enum
+    # Keep the mapping available on the class without making it an enum member.
+    _ignore_ = ("legacy_aliases",)
     legacy_aliases: Dict[str, str] = _legacy_mapping
 
     @classmethod
@@ -61,3 +62,5 @@ class TestId(str, Enum):
                 f"and legacy aliases: {', '.join(legacy_ids)}"
             )
 
+
+TestId.legacy_aliases = _legacy_mapping
