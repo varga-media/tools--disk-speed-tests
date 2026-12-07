@@ -384,23 +384,26 @@ class FioRunner:
         read_latencies: List[float] = []
         write_latencies: List[float] = []
 
+        def _num(val: Any) -> float:
+            return val if isinstance(val, (int, float)) and not isinstance(val, bool) else 0
+
         for job in jobs:
             # ---- IOPS ----
-            summary['total_read_iops'] += job['read'].get('iops', 0)
-            summary['total_write_iops'] += job['write'].get('iops', 0)
+            summary['total_read_iops'] += _num(job['read'].get('iops', 0))
+            summary['total_write_iops'] += _num(job['write'].get('iops', 0))
 
             # ---- Bandwidth (KiB/s) ----
             def _bw(io: Dict[str, Any]):
-                bw = io.get('bw', 0)
+                bw = _num(io.get('bw', 0))
                 if not bw or bw == 0:
-                    bw = io.get('bw_bytes', 0) / 1024  # bytes/s → KiB/s
+                    bw = _num(io.get('bw_bytes', 0)) / 1024  # bytes/s → KiB/s
                 return bw
 
             summary['total_read_bw'] += _bw(job['read'])
             summary['total_write_bw'] += _bw(job['write'])
 
             # ---- Runtime ----
-            summary['total_runtime'] = max(summary['total_runtime'], job.get('job_runtime', 0))
+            summary['total_runtime'] = max(summary['total_runtime'], _num(job.get('job_runtime', 0)))
 
             # ---- Latency (ns) ----
             read_lat_ns = job['read'].get('lat_ns')
