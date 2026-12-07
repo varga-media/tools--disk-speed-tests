@@ -117,7 +117,7 @@ DiskBenchApp.prototype.buildCliCommand = function(results) {
     const ts = new Date().toISOString().replace(/[:.]/g, '-');
     const outputFile = `/tmp/diskbench_${diskbenchTest}_${ts}.json`;
     const shellQuote = (value) => `'${String(value).replace(/'/g, `'\\''`)}'`;
-    return `python diskbench/main.py --test ${diskbenchTest} --disk ${shellQuote(diskPath)} --size ${sizeGb} --output ${shellQuote(outputFile)} --json --progress`;
+    return `python diskbench/main.py --test ${shellQuote(diskbenchTest)} --disk ${shellQuote(diskPath)} --size ${shellQuote(sizeGb)} --output ${shellQuote(outputFile)} --json --progress`;
 };
 
 DiskBenchApp.prototype.copyCli = function() {
