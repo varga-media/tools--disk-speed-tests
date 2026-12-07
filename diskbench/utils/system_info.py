@@ -65,7 +65,7 @@ def get_system_info() -> Dict[str, Any]:
                         'memory': hardware_info.get('physical_memory', 'Unknown'),
                         'serial_number': hardware_info.get('serial_number', 'Unknown')
                     }
-        except (subprocess.TimeoutExpired, subprocess.SubprocessError, FileNotFoundError, json.JSONDecodeError):
+        except (subprocess.TimeoutExpired, subprocess.SubprocessError, FileNotFoundError, json.JSONDecodeError, RecursionError):
             pass
 
     return info
