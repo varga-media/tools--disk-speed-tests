@@ -49,10 +49,10 @@ def validate_job_file(config: str) -> int:
     """Validate a file-only job and return its benchmark data size in bytes."""
     if not isinstance(config, str):
         raise ValueError("Fio job file must be a string")
-    if len(config) > _MAX_CONFIG_BYTES:
-        raise ValueError("Fio job file exceeds maximum allowed size")
     if "\x00" in config or any(0xD800 <= ord(ch) <= 0xDFFF for ch in config):
         raise ValueError("Invalid byte in fio job file")
+    if len(config.encode("utf-8")) > _MAX_CONFIG_BYTES:
+        raise ValueError("Fio job file exceeds maximum allowed size")
     defaults = {}
     settings = None
     seen_global = False
