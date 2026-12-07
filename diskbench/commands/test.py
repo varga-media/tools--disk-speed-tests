@@ -373,7 +373,7 @@ class DiskTestCommand:
         """Generate recommendations based on QLab analysis."""
         recommendations = []
 
-        overall = qlab_analysis.get('overall_performance', 'unknown')
+        overall = qlab_analysis.get('overall_performance', 'unknown') if isinstance(qlab_analysis, dict) else 'unknown'
 
         if overall == 'excellent':
             recommendations.extend([
