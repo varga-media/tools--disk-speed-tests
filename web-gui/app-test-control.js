@@ -153,10 +153,11 @@ DiskBenchApp.prototype.showBackgroundTestNotice = function(testInfo) {
         document.body.appendChild(notice);
     }
 
-    const testType = testInfo.test_type || this.selectedTestType || 'unknown';
-    const progress = typeof testInfo.progress === 'number' ? testInfo.progress : 0;
-    const elapsedTime = testInfo.elapsed_time || 0;
-    const remainingTime = testInfo.remaining_time || 0;
+    const safeInfo = (testInfo && typeof testInfo === 'object') ? testInfo : {};
+    const testType = safeInfo.test_type || this.selectedTestType || 'unknown';
+    const progress = (typeof safeInfo.progress === 'number' && Number.isFinite(safeInfo.progress)) ? safeInfo.progress : 0;
+    const elapsedTime = safeInfo.elapsed_time || 0;
+    const remainingTime = safeInfo.remaining_time || 0;
 
     const _e = (s) => this._escapeHTML(s);
     notice.innerHTML = `
