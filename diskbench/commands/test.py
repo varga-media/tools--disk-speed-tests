@@ -281,10 +281,18 @@ class DiskTestCommand:
     def _progress_callback(self, progress_info: Dict[str, Any]):
         """Handle progress updates."""
         info = progress_info if isinstance(progress_info, dict) else {}
-        raw_progress = info.get('progress', 0)
-        raw_elapsed = info.get('elapsed_time', 0)
-        progress = float(raw_progress) if isinstance(raw_progress, (int, float)) and not isinstance(raw_progress, bool) else 0.0
-        elapsed = float(raw_elapsed) if isinstance(raw_elapsed, (int, float)) and not isinstance(raw_elapsed, bool) else 0.0
+
+        def _safe_float(val: Any) -> float:
+            if isinstance(val, bool) or not isinstance(val, (int, float)):
+                return 0.0
+            try:
+                num = float(val)
+            except OverflowError:
+                return 0.0
+            return num if math.isfinite(num) else 0.0
+
+        progress = _safe_float(info.get('progress', 0))
+        elapsed = _safe_float(info.get('elapsed_time', 0))
         raw_status = info.get('status')
         status = raw_status if isinstance(raw_status, str) and raw_status else 'running'
 

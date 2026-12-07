@@ -44,6 +44,21 @@ class TestDiskTestCommandProgressCallback(unittest.TestCase):
         })
         self.assertEqual(out_bool, "\rProgress: 0.0% | Elapsed: 0.0s | Status: running")
 
+    def test_overflow_int_and_non_finite_floats_do_not_crash(self):
+        out_overflow = self._capture({
+            "progress": 10**400,
+            "elapsed_time": 10**400,
+            "status": "running",
+        })
+        self.assertEqual(out_overflow, "\rProgress: 0.0% | Elapsed: 0.0s | Status: running")
+
+        out_non_finite = self._capture({
+            "progress": float("nan"),
+            "elapsed_time": float("inf"),
+            "status": "running",
+        })
+        self.assertEqual(out_non_finite, "\rProgress: 0.0% | Elapsed: 0.0s | Status: running")
+
     def test_valid_running_progress_backward_compatibility(self):
         out = self._capture({
             "progress": 42.5,
