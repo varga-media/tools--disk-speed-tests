@@ -20,13 +20,19 @@ def _validate_non_negative_int(name: str, value: Any) -> int:
 
 
 def _validate_delay(name: str, value: Any, *, positive: bool = False) -> float:
-    if type(value) not in (int, float) or not math.isfinite(value):
+    if type(value) not in (int, float):
         raise ValueError(f"{name} must be a finite number")
-    if positive and value <= 0:
+    try:
+        number = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{name} must be a finite number") from exc
+    if not math.isfinite(number):
+        raise ValueError(f"{name} must be a finite number")
+    if positive and number <= 0:
         raise ValueError(f"{name} must be positive")
-    if not positive and value < 0:
+    if not positive and number < 0:
         raise ValueError(f"{name} must be non-negative")
-    return float(value)
+    return number
 
 
 def _validate_retriable_exceptions(
