@@ -54,6 +54,20 @@ class SystemInfoDeepJsonFallbackTest(unittest.TestCase):
         self.assertIsNone(result['error'])
         fallback.assert_not_called()
 
+    def test_get_disk_info_falls_back_when_system_profiler_output_is_not_utf8(self):
+        command = ['system_profiler', 'SPStorageDataType', '-json']
+        fallback_data = {'disks': [{'mount_point': '/Volumes/Test'}], 'error': None}
+        decode_error = UnicodeDecodeError('utf-8', b'\xff', 0, 1, 'invalid start byte')
+        with patch.object(
+            system_info.subprocess, 'run', side_effect=decode_error,
+        ), patch.object(
+            system_info, '_get_disk_info_fallback', return_value=fallback_data,
+        ):
+            result = system_info.get_disk_info()
+
+        self.assertEqual(result['disks'], fallback_data['disks'])
+        self.assertIn('Trying fallback', result['error'])
+
 
 if __name__ == '__main__':
     unittest.main()

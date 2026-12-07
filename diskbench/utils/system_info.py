@@ -198,7 +198,7 @@ def get_disk_info() -> Dict[str, Any]:
             # If system_profiler failed (non-zero return code), try fallback
             raise subprocess.SubprocessError("system_profiler failed with return code: " + str(result.returncode))
 
-    except (subprocess.TimeoutExpired, subprocess.SubprocessError, FileNotFoundError, json.JSONDecodeError, TypeError, RecursionError) as e:
+    except (subprocess.TimeoutExpired, subprocess.SubprocessError, FileNotFoundError, json.JSONDecodeError, TypeError, RecursionError, UnicodeDecodeError) as e:
         # If system_profiler timed out or failed, use fallback
         error_message = f"system_profiler failed ({str(e)}). Trying fallback..."
         disk_info['error'] = error_message
