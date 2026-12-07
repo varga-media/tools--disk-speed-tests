@@ -5,11 +5,13 @@ from urllib.parse import urlparse, parse_qs
 from validation import _sanitize_error, validate_disk_path, is_system_path
 
 _MAX_POST_BODY_BYTES = 1024 * 1024  # 1 MiB
-_LOCAL_ORIGIN_RE = re.compile(r'^http://(?:localhost|127\.0\.0\.1)(?::(\d{1,5}))?\Z')
+_LOCAL_ORIGIN_RE = re.compile(r'^http://(?:localhost|127\.0\.0\.1)(?::([0-9]{1,5}))?\Z', re.ASCII)
 
 
 def _is_allowed_cors_origin(origin: str) -> bool:
     """Return True only for exact http://localhost[:port] or http://127.0.0.1[:port] origins."""
+    if not isinstance(origin, str):
+        return False
     match = _LOCAL_ORIGIN_RE.match(origin)
     if not match:
         return False
