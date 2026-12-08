@@ -14,7 +14,8 @@ DiskBenchApp.prototype.updateProgress = function(percentage, message) {
 };
 
 DiskBenchApp.prototype.updateProgressDetails = function(details) {
-    document.getElementById('progressDetails').textContent = details;
+    const progressDetails = document.getElementById('progressDetails');
+    if (progressDetails) progressDetails.textContent = details;
 };
 
 DiskBenchApp.prototype.updateEnhancedProgress = function(testInfo) {
