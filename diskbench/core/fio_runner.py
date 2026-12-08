@@ -331,10 +331,17 @@ class FioRunner:
     
     def _extract_io_stats(self, io_data: Dict[str, Any]) -> Dict[str, Any]:
         """Extract I/O statistics from FIO job data with backward-compatibility for newer FIO JSON fields."""
+        if not isinstance(io_data, dict):
+            io_data = {}
         # FIO 3.35+ has switched from KiB/s ``bw`` to bytes/s ``bw_bytes``
         bw_bytes = io_data.get('bw_bytes', 0)
         bw_kib = io_data.get('bw', 0)
-        if (not bw_kib or bw_kib == 0) and bw_bytes:
+        if (
+            (not bw_kib or bw_kib == 0)
+            and isinstance(bw_bytes, (int, float))
+            and not isinstance(bw_bytes, bool)
+            and bw_bytes
+        ):
             # Convert bytes/s -> KiB/s to keep existing logic untouched
             bw_kib = bw_bytes / 1024
 
