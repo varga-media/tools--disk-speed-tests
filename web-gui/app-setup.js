@@ -125,7 +125,7 @@ DiskBenchApp.prototype.updateSetupUI = function() {
     document.getElementById('fioStatus').textContent = this.getFIOStatus();
     document.getElementById('diskStatus').textContent = this.getDiskAccessStatus();
 
-    document.getElementById('startInstallation').disabled = this.setupState.installationInProgress || this.setupState.setupStep >= 2;
+    document.getElementById('startInstallation').disabled = this.setupState.installationInProgress || this.setupState.setupStep < 2 || this.setupState.setupStep >= 3;
     document.getElementById('runValidation').disabled = this.setupState.installationInProgress || this.setupState.setupStep < 3 || this.setupState.setupStep >= 4;
     document.getElementById('closeSetup').disabled = this.setupState.setupStep < 4;
     document.getElementById('skipSetup').disabled = this.setupState.setupStep >= 4;
