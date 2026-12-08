@@ -33,8 +33,11 @@ DiskBenchApp.prototype.startTest = async function() {
         const payload = { disk_path: this.selectedDisk.device, size_gb: this.testSize, show_progress: true };
 
         if (this.selectedTestType.startsWith('custom_')) {
-            const customTest = this.customTests[this.selectedTestType];
-            if (!customTest) throw new Error('Custom test definition not found');
+            const hasCustom = this.customTests && typeof this.customTests === 'object' && Object.prototype.hasOwnProperty.call(this.customTests, this.selectedTestType);
+            const customTest = hasCustom ? this.customTests[this.selectedTestType] : null;
+            if (!customTest || typeof customTest !== 'object' || !customTest.params || typeof customTest.params !== 'object') {
+                throw new Error('Custom test definition not found');
+            }
             payload.test_type = 'custom';
             payload.custom_params = customTest.params;
             this.updateProgressDetails(`Starting Custom Test: ${customTest.name}`);
