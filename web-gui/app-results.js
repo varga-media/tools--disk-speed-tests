@@ -10,9 +10,7 @@ function _toFiniteNumber(value, fallback = 0) {
 }
 
 DiskBenchApp.prototype.showResults = function(results) {
-    document.getElementById('resultsSection').classList.remove('hidden');
-    document.getElementById('exportResults').classList.remove('hidden');
-    ['copyResults', 'copyCli', 'downloadSummary'].forEach(id => {
+    ['resultsSection', 'exportResults', 'copyResults', 'copyCli', 'downloadSummary'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.remove('hidden');
     });

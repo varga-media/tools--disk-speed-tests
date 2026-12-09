@@ -97,3 +97,16 @@ test('showResults renders valid results for known test types unchanged (backward
     assert.match(elements.get('qlabAnalysis').innerHTML, /2500/);
     assert.match(elements.get('implementationInfo').innerHTML, /Quick Test/);
 });
+
+test('showResults does not crash when resultsSection or exportResults DOM elements are missing', () => {
+    for (const missingId of ['resultsSection', 'exportResults']) {
+        const { app, elements } = loadResultsApp('quick_max_speed');
+        elements.delete(missingId);
+        assert.doesNotThrow(() => app.showResults({
+            test_info: { test_name: 'Quick Test', disk_path: '/Volumes/MediaSSD' },
+            fio_results: { summary: { total_read_bw: 1024 } },
+        }));
+        assert.match(elements.get('qlabAnalysis').innerHTML, /Test 1: Quick Setup/);
+        assert.equal(elements.get('copyResults').classList.contains('hidden'), false);
+    }
+});
