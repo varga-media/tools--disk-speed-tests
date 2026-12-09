@@ -71,7 +71,8 @@ DiskBenchApp.prototype.renderRecommendations = function() {
 
 DiskBenchApp.prototype.renderDetailedMetrics = function(fioResults) {
     const container = document.getElementById('detailedMetrics');
-    if (!fioResults || !fioResults.summary) { container.innerHTML = '<p>No detailed metrics available.</p>'; return; }
+    if (!container) return;
+    if (!fioResults || !fioResults.summary || typeof fioResults.summary !== 'object') { container.innerHTML = '<p>No detailed metrics available.</p>'; return; }
     const s = fioResults.summary;
     const metrics = [
         { title: 'Sequential Read', value: this.formatNumber(s.total_read_bw || 0), unit: 'MB/s', details: `${this.formatNumber(s.total_read_iops || 0)} IOPS` },
