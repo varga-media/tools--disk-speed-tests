@@ -395,9 +395,14 @@ class FioRunner:
             return val if isinstance(val, (int, float)) and not isinstance(val, bool) else 0
 
         for job in jobs:
+            if not isinstance(job, dict):
+                continue
+            read_stats = job.get('read') if isinstance(job.get('read'), dict) else {}
+            write_stats = job.get('write') if isinstance(job.get('write'), dict) else {}
+
             # ---- IOPS ----
-            summary['total_read_iops'] += _num(job['read'].get('iops', 0))
-            summary['total_write_iops'] += _num(job['write'].get('iops', 0))
+            summary['total_read_iops'] += _num(read_stats.get('iops', 0))
+            summary['total_write_iops'] += _num(write_stats.get('iops', 0))
 
             # ---- Bandwidth (KiB/s) ----
             def _bw(io: Dict[str, Any]):
@@ -406,15 +411,15 @@ class FioRunner:
                     bw = _num(io.get('bw_bytes', 0)) / 1024  # bytes/s → KiB/s
                 return bw
 
-            summary['total_read_bw'] += _bw(job['read'])
-            summary['total_write_bw'] += _bw(job['write'])
+            summary['total_read_bw'] += _bw(read_stats)
+            summary['total_write_bw'] += _bw(write_stats)
 
             # ---- Runtime ----
             summary['total_runtime'] = max(summary['total_runtime'], _num(job.get('job_runtime', 0)))
 
             # ---- Latency (ns) ----
-            read_lat_ns = job['read'].get('lat_ns')
-            write_lat_ns = job['write'].get('lat_ns')
+            read_lat_ns = read_stats.get('lat_ns')
+            write_lat_ns = write_stats.get('lat_ns')
             read_lat = read_lat_ns.get('mean', 0) if isinstance(read_lat_ns, dict) else 0
             write_lat = write_lat_ns.get('mean', 0) if isinstance(write_lat_ns, dict) else 0
 
