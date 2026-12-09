@@ -85,8 +85,10 @@ DiskBenchApp.prototype.runValidation = async function() {
 };
 
 DiskBenchApp.prototype.closeSetup = function() {
-    document.getElementById('setupWizard').classList.add('hidden');
-    document.getElementById('testingSection').classList.remove('hidden');
+    const setupWizard = document.getElementById('setupWizard');
+    const testingSection = document.getElementById('testingSection');
+    if (setupWizard) setupWizard.classList.add('hidden');
+    if (testingSection) testingSection.classList.remove('hidden');
     this.currentTab = 'testing';
 };
 
