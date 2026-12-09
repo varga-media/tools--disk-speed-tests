@@ -63,7 +63,7 @@ DiskBenchApp.prototype.executeDiskBenchCommand = async function(args) {
             method: 'POST', body: JSON.stringify(testParams)
         });
 
-        if (startResult.success) {
+        if (startResult && startResult.success) {
             this.currentTestId = startResult.test_id;
             this.currentTestDuration = startResult.estimated_duration || 0;
             this.pollTestStatus(this.currentTestId);
@@ -76,7 +76,7 @@ DiskBenchApp.prototype.executeDiskBenchCommand = async function(args) {
                 }
             };
         } else {
-            throw new Error(startResult.error || 'Failed to start test');
+            throw new Error((startResult && startResult.error) || 'Failed to start test');
         }
     }
 
