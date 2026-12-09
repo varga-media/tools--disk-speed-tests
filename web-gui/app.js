@@ -23,6 +23,7 @@ function showPatternInfo(testType) {
     const modal = document.getElementById('patternInfoModal');
     const title = document.getElementById('modalTitle');
     const body = document.getElementById('modalBody');
+    if (!modal || !title || !body) return;
 
     let content = '';
 
@@ -74,5 +75,5 @@ function showPatternInfo(testType) {
 
 function closePatternInfo() {
     const modal = document.getElementById('patternInfoModal');
-    modal.classList.add('hidden');
+    if (modal) modal.classList.add('hidden');
 }
