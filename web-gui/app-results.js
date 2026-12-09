@@ -38,6 +38,7 @@ DiskBenchApp.prototype.showResults = function(results) {
 
 DiskBenchApp.prototype.renderQLabAnalysis = function(analysis) {
     const container = document.getElementById('qlabAnalysis');
+    if (!container) return;
     if (!analysis) { container.innerHTML = '<p>No analysis data available.</p>'; return; }
 
     const overallClass = this.getPerformanceClass(analysis.overall_performance || analysis.performance_class);
