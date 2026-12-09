@@ -244,7 +244,7 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
                 self._send_error(400, 'JSON payload must be an object')
                 return
             self._send_json_response(self.bridge.start_test(data))
-        except (UnicodeDecodeError, json.JSONDecodeError):
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
             self._send_error(400, 'Invalid JSON data')
         except Exception as e:
             self._send_error(500, _sanitize_error(e))
@@ -284,7 +284,7 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
                 self._send_json_response(handler())
             else:
                 self._send_error(400, f'Unknown {label} action: {action}')
-        except (UnicodeDecodeError, json.JSONDecodeError):
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
             self._send_error(400, 'Invalid JSON data')
         except Exception as e:
             self._send_error(500, _sanitize_error(e))
