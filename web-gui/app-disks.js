@@ -99,7 +99,7 @@ DiskBenchApp.prototype.loadTests = async function() {
     try {
         const resp = await fetch('/api/tests');
         const data = await resp.json();
-        if (!data || !data.success || !data.tests || !data.order) {
+        if (!data || !data.success || !data.tests || typeof data.tests !== 'object' || Array.isArray(data.tests) || !Array.isArray(data.order)) {
             console.warn('Tests API returned unexpected format', data);
             return;
         }
