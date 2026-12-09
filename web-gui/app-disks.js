@@ -201,16 +201,25 @@ DiskBenchApp.prototype.loadCustomTests = function() {
 };
 
 DiskBenchApp.prototype.saveCustomTest = function() {
-    const name = document.getElementById('customTestName').value.trim();
+    const nameEl = document.getElementById('customTestName');
+    const blockSizeEl = document.getElementById('customBlockSize');
+    const durationEl = document.getElementById('customDuration');
+    const rwMixEl = document.getElementById('customRwMix');
+    const numJobsEl = document.getElementById('customNumJobs');
+    const ioDepthEl = document.getElementById('customIoDepth');
+    const targetRateEl = document.getElementById('customTargetRate');
+    if (!nameEl || !blockSizeEl || !durationEl || !rwMixEl || !numJobsEl || !ioDepthEl || !targetRateEl) return;
+
+    const name = nameEl.value.trim();
     if (!name) { alert('Please enter a test name'); return; }
 
     const params = {
-        name, block_size: document.getElementById('customBlockSize').value.trim(),
-        duration: parseInt(document.getElementById('customDuration').value),
-        rw_mix: parseInt(document.getElementById('customRwMix').value),
-        numjobs: parseInt(document.getElementById('customNumJobs').value),
-        iodepth: parseInt(document.getElementById('customIoDepth').value),
-        target_rate: document.getElementById('customTargetRate').value.trim()
+        name, block_size: blockSizeEl.value.trim(),
+        duration: parseInt(durationEl.value),
+        rw_mix: parseInt(rwMixEl.value),
+        numjobs: parseInt(numJobsEl.value),
+        iodepth: parseInt(ioDepthEl.value),
+        target_rate: targetRateEl.value.trim()
     };
 
     if (!this.customTests || typeof this.customTests !== 'object' || Array.isArray(this.customTests)) {
