@@ -5,6 +5,7 @@
 
 DiskBenchApp.prototype.loadAvailableDisks = async function() {
     const diskList = document.getElementById('diskList');
+    if (!diskList) return;
     diskList.innerHTML = '<div class="loading"><i class="fas fa-spinner fa-spin"></i> Loading available disks...</div>';
 
     try {
