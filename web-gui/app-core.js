@@ -222,6 +222,7 @@ class DiskBenchApp {
     toggleArchitectureDetails() {
         const details = document.getElementById('architectureDetails');
         const button = document.getElementById('toggleArchitecture');
+        if (!details || !button) return;
         if (details.classList.contains('hidden')) {
             details.classList.remove('hidden');
             button.innerHTML = '<i class="fas fa-info-circle"></i> Hide Architecture Details';
