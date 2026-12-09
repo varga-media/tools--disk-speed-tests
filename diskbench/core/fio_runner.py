@@ -3,6 +3,7 @@ FIO runner for diskbench helper binary - prefers vendored FIO for offline use, f
 """
 
 import logging
+import math
 import subprocess
 import os
 import json
@@ -392,7 +393,7 @@ class FioRunner:
         write_latencies: List[float] = []
 
         def _num(val: Any) -> float:
-            return val if isinstance(val, (int, float)) and not isinstance(val, bool) else 0
+            return val if isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val) else 0
 
         for job in jobs:
             if not isinstance(job, dict):
@@ -420,12 +421,12 @@ class FioRunner:
             # ---- Latency (ns) ----
             read_lat_ns = read_stats.get('lat_ns')
             write_lat_ns = write_stats.get('lat_ns')
-            read_lat = read_lat_ns.get('mean', 0) if isinstance(read_lat_ns, dict) else 0
-            write_lat = write_lat_ns.get('mean', 0) if isinstance(write_lat_ns, dict) else 0
+            read_lat = _num(read_lat_ns.get('mean', 0)) if isinstance(read_lat_ns, dict) else 0
+            write_lat = _num(write_lat_ns.get('mean', 0)) if isinstance(write_lat_ns, dict) else 0
 
-            if isinstance(read_lat, (int, float)) and not isinstance(read_lat, bool) and read_lat > 0:
+            if read_lat > 0:
                 read_latencies.append(read_lat)
-            if isinstance(write_lat, (int, float)) and not isinstance(write_lat, bool) and write_lat > 0:
+            if write_lat > 0:
                 write_latencies.append(write_lat)
 
         # Average latencies -> ms
