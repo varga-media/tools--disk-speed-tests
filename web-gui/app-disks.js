@@ -261,7 +261,12 @@ DiskBenchApp.prototype.updateTestDescription = function() {
         'thermal_maximum_analyser': { name: 'Thermal Maximum Analyser', description: '1,5h Dauerlast zur Erkennung von thermischem Throttling und Langzeitverhalten.', duration: 5400 }
     };
 
-    const t = (catalog && catalog[selected]) ? catalog[selected] : staticMap[selected] || {};
+    const hasOwn = Object.prototype.hasOwnProperty;
+    const fromCatalog = (catalog && typeof catalog === 'object' && hasOwn.call(catalog, selected) && catalog[selected] && typeof catalog[selected] === 'object')
+        ? catalog[selected]
+        : null;
+    const fromStatic = hasOwn.call(staticMap, selected) ? staticMap[selected] : null;
+    const t = fromCatalog || fromStatic || {};
     const title = t.display_label ? `${t.display_label}: ${t.name || ''}` : (t.name || selected);
     const desc = t.description || '';
     const minutes = t.duration ? Math.round(t.duration / 60) : null;
