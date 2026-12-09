@@ -220,7 +220,7 @@ class EnhancedFioRunner(FioRunner):
     def _enhance_results_with_monitoring(self, result: Dict[str, Any], 
                                        test_id: str, operation_name: str) -> Dict[str, Any]:
         """Enhance test results with monitoring data."""
-        if not self.monitor:
+        if not self.monitor or not isinstance(result, dict):
             return result
         
         # Get system metrics
