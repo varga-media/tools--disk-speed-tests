@@ -445,5 +445,5 @@ class StateManager:
         try:
             os.kill(pid, 0)  # Send signal 0 (no-op) to check if process exists
             return True
-        except (OSError, ProcessLookupError):
+        except (OSError, ProcessLookupError, OverflowError):
             return False
