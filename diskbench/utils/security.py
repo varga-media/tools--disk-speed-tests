@@ -151,6 +151,9 @@ def validate_fio_parameters(fio_args: List[str]) -> List[str]:
         r'^.*command.*$',                # Command execution
     )
 
+    # ioengines that load or run foreign code (prefix match, fail closed)
+    dangerous_ioengines = ('external', 'exec')
+
     filtered_args = []
     skip_next = False
 
@@ -183,13 +186,13 @@ def validate_fio_parameters(fio_args: List[str]) -> List[str]:
                         skip_next = True
                 continue
 
-            # Block external dynamic shared-library ioengine (code execution)
+            # Block code-executing ioengines: external (shared library) and exec (program)
             if norm_opt == 'ioengine':
-                if sep and opt_val.lower().startswith('external'):
+                if sep and opt_val.lower().startswith(dangerous_ioengines):
                     continue
                 if not sep and idx + 1 < len(fio_args):
                     nxt = fio_args[idx + 1]
-                    if isinstance(nxt, str) and nxt.lower().startswith('external'):
+                    if isinstance(nxt, str) and nxt.lower().startswith(dangerous_ioengines):
                         skip_next = True
                         continue
 

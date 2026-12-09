@@ -67,6 +67,25 @@ def test_validate_fio_parameters_blocks_external_ioengine_rce(args):
     assert filtered == ["--name=ok"]
 
 
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--name=ok", "--ioengine=exec", "--program=/bin/sh"],
+        ["--name=ok", "--ioengine", "exec", "--program=/bin/sh"],
+        ["--name=ok", "--IOENGINE=EXEC"],
+    ],
+)
+def test_validate_fio_parameters_blocks_exec_ioengine(args):
+    filtered = security.validate_fio_parameters(args)
+    assert not any("exec" in arg.lower() for arg in filtered)
+    assert "--name=ok" in filtered
+
+
+def test_validate_fio_parameters_keeps_local_ioengine():
+    args = ["--name=ok", "--ioengine=psync", "--ioengine", "libaio"]
+    assert security.validate_fio_parameters(args) == args
+
+
 def test_validate_fio_parameters_blocks_control_chars_and_newlines():
     filtered = security.validate_fio_parameters(
         ["--name=ok", "--name=bad\nexec_prerun=id", "--rw=read\x00"]

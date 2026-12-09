@@ -108,7 +108,8 @@ def validate_job_file(config: str) -> int:
         if filename is None:
             generated_bytes += size_bytes * int(count)
         else:
-            named_files[filename] = max(named_files.get(filename, 0), size_bytes * int(count))
+            # Jobs that share a filename (incl. numjobs clones) share one file.
+            named_files[filename] = max(named_files.get(filename, 0), size_bytes)
     total_bytes = generated_bytes + sum(named_files.values())
     if total_bytes > _MAX_TOTAL_BYTES:
         raise ValueError("Fio total allocation exceeds maximum allowed limit")

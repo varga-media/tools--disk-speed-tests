@@ -99,6 +99,18 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
                 return
             body = self.rfile.read(length) if length > 0 else b''
 
+            # CSRF guard: browsers always send Origin on POST, so a foreign or
+            # "null" Origin is rejected; header-less local clients stay allowed.
+            origin = self.headers.get('Origin')
+            if origin is not None and not _is_allowed_cors_origin(origin):
+                self._send_error(403, 'Origin not allowed')
+                return
+            content_type = self.headers.get('Content-Type')
+            if (content_type is not None
+                    and content_type.split(';', 1)[0].strip().lower() != 'application/json'):
+                self._send_error(415, 'Content-Type must be application/json')
+                return
+
             if path == '/api/test/start':
                 self._handle_start_test(body)
             elif path.startswith('/api/test/stop/'):
