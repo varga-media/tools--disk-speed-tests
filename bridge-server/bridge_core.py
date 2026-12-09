@@ -112,6 +112,7 @@ class DiskBenchBridgeCore:
 
     def _save_persistent_state(self):
         """Save current test state to disk atomically without following symlinks."""
+        tmp_path = None
         try:
             if os.path.islink(self.state_file):
                 raise OSError("Refusing to overwrite symlink state file")
@@ -126,8 +127,15 @@ class DiskBenchBridgeCore:
             with os.fdopen(fd, 'w', encoding='utf-8') as f:
                 f.write(payload)
             os.replace(tmp_path, self.state_file)
+            tmp_path = None
         except Exception as e:
             self.logger.error(f"Failed to save persistent state: {e}")
+        finally:
+            if tmp_path is not None:
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
 
     def _discover_orphaned_processes(self):
         """Discover and handle orphaned FIO processes on startup."""
