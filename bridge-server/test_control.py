@@ -162,6 +162,8 @@ class TestControlMixin:
                     'quick_max_speed': 60,
                     'qlab_prores_422_show': 9300,
                     'qlab_prores_hq_show': 9300,
+                    'prores_422_real': 9300,
+                    'prores_422_hq_real': 9300,
                     'thermal_maximum': 5400,
                 }
                 estimated_duration = dur_map.get(diskbench_test_type, 60)
