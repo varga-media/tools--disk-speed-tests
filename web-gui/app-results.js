@@ -57,6 +57,7 @@ DiskBenchApp.prototype.renderQLabAnalysis = function(analysis) {
 };
 
 DiskBenchApp.prototype.renderAnalysisDetails = function(analysis) {
+    if (!analysis || typeof analysis !== 'object') return '';
     const details = [];
     if (analysis.read_performance) details.push(`${this.getPerformanceIcon(analysis.read_performance)} Read Performance: ${this._escapeHTML(analysis.read_performance)}`);
     if (analysis.write_performance) details.push(`${this.getPerformanceIcon(analysis.write_performance)} Write Performance: ${this._escapeHTML(analysis.write_performance)}`);
