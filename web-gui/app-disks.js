@@ -158,8 +158,11 @@ DiskBenchApp.prototype.renderTestOptions = function(testsById, order) {
             clone.querySelector('.test-label').textContent = test.name;
             clone.querySelector('.test-description').textContent =
                 `${test.params.block_size} blocks, ${test.params.rw_mix}% Read, ${test.params.numjobs} jobs`;
-            const minutes = Math.round(test.params.duration / 60);
-            clone.querySelector('.test-duration').textContent = `⏱️ Duration: ${minutes < 1 ? test.params.duration + 's' : minutes + 'm'}`;
+            const rawDuration = Number(test.params.duration);
+            if (test.params.duration !== null && test.params.duration !== '' && Number.isFinite(rawDuration) && rawDuration > 0) {
+                const minutes = Math.round(rawDuration / 60);
+                clone.querySelector('.test-duration').textContent = `⏱️ Duration: ${minutes < 1 ? rawDuration + 's' : minutes + 'm'}`;
+            }
 
             const card = clone.querySelector('.test-card');
             const deleteBtn = document.createElement('button');
