@@ -7,14 +7,23 @@ const vm = require('node:vm');
 const coreSource = fs.readFileSync(path.join(__dirname, '..', '..', 'web-gui', 'app-core.js'), 'utf8');
 const disksSource = fs.readFileSync(path.join(__dirname, '..', '..', 'web-gui', 'app-disks.js'), 'utf8');
 
-function createDeleteContext(initialCustomTests) {
+function createDeleteContext(initialCustomTests, options = {}) {
     const storage = new Map();
+    const loggedErrors = [];
     let loadTestsCalls = 0;
 
     const sandbox = vm.createContext({
-        console: { ...console, error() {} },
+        console: {
+            ...console,
+            error(...args) {
+                loggedErrors.push(args);
+            },
+        },
         localStorage: {
             setItem(key, value) {
+                if (options.throwOnSetItem) {
+                    throw new Error('QuotaExceededError');
+                }
                 storage.set(key, value);
             },
             getItem(key) {
@@ -40,6 +49,7 @@ function createDeleteContext(initialCustomTests) {
     return {
         app,
         storage,
+        loggedErrors,
         getLoadTestsCalls: () => loadTestsCalls,
     };
 }
@@ -89,4 +99,21 @@ test('deleteCustomTest deletes an existing custom test, persists state, clears s
     assert.deepEqual(JSON.parse(storage.get('qlab_custom_tests')), {
         custom_2: { id: 'custom_2', name: 'B' },
     });
+});
+
+test('deleteCustomTest still clears selection and reloads tests when localStorage.setItem throws', () => {
+    const { app, loggedErrors, getLoadTestsCalls } = createDeleteContext(
+        {
+            custom_1: { id: 'custom_1', name: 'A' },
+            custom_2: { id: 'custom_2', name: 'B' },
+        },
+        { throwOnSetItem: true },
+    );
+    app.selectedTestType = 'custom_1';
+
+    assert.doesNotThrow(() => app.deleteCustomTest('custom_1'));
+    assert.deepEqual(Object.keys(app.customTests), ['custom_2']);
+    assert.equal(app.selectedTestType, null);
+    assert.equal(getLoadTestsCalls(), 1);
+    assert.equal(loggedErrors.length, 1);
 });
