@@ -250,29 +250,38 @@ class EnhancedFioRunner(FioRunner):
             return
         
         try:
+            base_tags = tags if isinstance(tags, dict) else {}
+            jobs = result.get('jobs')
+            if not isinstance(jobs, list):
+                jobs = []
+
             # Log metrics for each job
-            for i, job in enumerate(result.get('jobs', [])):
-                job_tags = {**tags, 'job_index': str(i), 'jobname': job.get('jobname', f'job_{i}')}
+            for i, job in enumerate(jobs):
+                if not isinstance(job, dict):
+                    continue
+                job_tags = {**base_tags, 'job_index': str(i), 'jobname': job.get('jobname', f'job_{i}')}
                 
                 # Read performance metrics
-                if 'read' in job:
-                    read_stats = job['read']
+                read_stats = job.get('read')
+                if isinstance(read_stats, dict):
                     self.monitor.log_metric('fio_read_bandwidth_kbs', read_stats.get('bw', 0),
                                           tags={**job_tags, 'io_type': 'read'}, unit='kbs')
                     self.monitor.log_metric('fio_read_iops', read_stats.get('iops', 0),
                                           tags={**job_tags, 'io_type': 'read'}, unit='iops')
-                    latency_stats = read_stats.get('lat_ns') or {}
+                    raw_read_lat = read_stats.get('lat_ns')
+                    latency_stats = raw_read_lat if isinstance(raw_read_lat, dict) else {}
                     self.monitor.log_metric('fio_read_latency_ns', latency_stats.get('mean', 0),
                                           tags={**job_tags, 'io_type': 'read'}, unit='nanoseconds')
                 
                 # Write performance metrics
-                if 'write' in job:
-                    write_stats = job['write']
+                write_stats = job.get('write')
+                if isinstance(write_stats, dict):
                     self.monitor.log_metric('fio_write_bandwidth_kbs', write_stats.get('bw', 0),
                                           tags={**job_tags, 'io_type': 'write'}, unit='kbs')
                     self.monitor.log_metric('fio_write_iops', write_stats.get('iops', 0),
                                           tags={**job_tags, 'io_type': 'write'}, unit='iops')
-                    latency_stats = write_stats.get('lat_ns') or {}
+                    raw_write_lat = write_stats.get('lat_ns')
+                    latency_stats = raw_write_lat if isinstance(raw_write_lat, dict) else {}
                     self.monitor.log_metric('fio_write_latency_ns', latency_stats.get('mean', 0),
                                           tags={**job_tags, 'io_type': 'write'}, unit='nanoseconds')
                 
@@ -281,24 +290,30 @@ class EnhancedFioRunner(FioRunner):
                                       tags=job_tags, unit='percent')
                 self.monitor.log_metric('fio_cpu_system_percent', job.get('sys_cpu', 0),
                                       tags=job_tags, unit='percent')
-                self.monitor.log_metric('fio_runtime_seconds', job.get('job_runtime', 0) / 1000.0,
+                raw_runtime = job.get('job_runtime', 0)
+                runtime_seconds = (
+                    raw_runtime / 1000.0
+                    if isinstance(raw_runtime, (int, float)) and not isinstance(raw_runtime, bool)
+                    else 0.0
+                )
+                self.monitor.log_metric('fio_runtime_seconds', runtime_seconds,
                                       tags=job_tags, unit='seconds')
             
             # Overall test metrics
-            if 'summary' in result:
-                summary = result['summary']
+            summary = result.get('summary')
+            if isinstance(summary, dict):
                 self.monitor.log_metric('fio_total_read_bandwidth_kbs', 
                                       summary.get('total_read_bw', 0),
-                                      tags=tags, unit='kbs')
+                                      tags=base_tags, unit='kbs')
                 self.monitor.log_metric('fio_total_write_bandwidth_kbs',
                                       summary.get('total_write_bw', 0),
-                                      tags=tags, unit='kbs')
+                                      tags=base_tags, unit='kbs')
                 self.monitor.log_metric('fio_total_read_iops',
                                       summary.get('total_read_iops', 0),
-                                      tags=tags, unit='iops')
+                                      tags=base_tags, unit='iops')
                 self.monitor.log_metric('fio_total_write_iops',
                                       summary.get('total_write_iops', 0),
-                                      tags=tags, unit='iops')
+                                      tags=base_tags, unit='iops')
                 
         except Exception as e:
             self.logger.error(f"Failed to log performance metrics: {e}")
