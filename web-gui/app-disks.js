@@ -245,9 +245,12 @@ DiskBenchApp.prototype.openCustomTestModal = function() {
 };
 
 DiskBenchApp.prototype.closeCustomTestModal = function() {
-    document.getElementById('customTestModal').classList.add('hidden');
-    document.getElementById('customTestForm').reset();
-    document.getElementById('rwMixValue').textContent = '50';
+    const modal = document.getElementById('customTestModal');
+    if (modal) modal.classList.add('hidden');
+    const form = document.getElementById('customTestForm');
+    if (form) form.reset();
+    const rwMixValue = document.getElementById('rwMixValue');
+    if (rwMixValue) rwMixValue.textContent = '50';
 };
 
 DiskBenchApp.prototype.updateTestDescription = function() {
