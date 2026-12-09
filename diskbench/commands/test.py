@@ -211,11 +211,12 @@ class DiskTestCommand:
             if show_progress:
                 progress_callback = self._progress_callback
 
-            # Get estimated duration for custom tests (if available in config)
-            # For custom tests, we might not have a predefined duration, so we'll pass 0
-            # or try to parse it from the config if a specific field is used.
-            # For now, we'll assume 0 for custom tests unless specified otherwise.
-            estimated_duration = 0
+            # Preserve caller-supplied positive integer estimated_duration; default to 0 otherwise.
+            estimated_duration = (
+                estimated_duration
+                if type(estimated_duration) is int and estimated_duration > 0
+                else 0
+            )
 
             # Run FIO test
             fio_results = self.fio_runner.run_fio_test(
