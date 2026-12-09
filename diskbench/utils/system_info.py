@@ -40,7 +40,7 @@ def get_system_info() -> Dict[str, Any]:
                         key, value = line.split(':', 1)
                         sw_vers_info[key.strip()] = value.strip()
                 info['macos_info'] = sw_vers_info
-        except (subprocess.TimeoutExpired, subprocess.SubprocessError, FileNotFoundError):
+        except (subprocess.TimeoutExpired, subprocess.SubprocessError, FileNotFoundError, UnicodeDecodeError):
             pass
 
         try:
@@ -66,7 +66,7 @@ def get_system_info() -> Dict[str, Any]:
                         'memory': hardware_info.get('physical_memory', 'Unknown'),
                         'serial_number': hardware_info.get('serial_number', 'Unknown')
                     }
-        except (subprocess.TimeoutExpired, subprocess.SubprocessError, FileNotFoundError, json.JSONDecodeError, RecursionError):
+        except (subprocess.TimeoutExpired, subprocess.SubprocessError, FileNotFoundError, json.JSONDecodeError, TypeError, RecursionError, UnicodeDecodeError):
             pass
 
     return info
