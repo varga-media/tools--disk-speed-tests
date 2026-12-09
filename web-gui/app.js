@@ -34,8 +34,11 @@ function showPatternInfo(testType) {
     };
 
     const catalog = window.app && window.app.testsCatalog;
-    if (catalog && catalog.tests && catalog.tests[testType]) {
-        const t = catalog.tests[testType];
+    const tests = (catalog && catalog.tests && typeof catalog.tests === 'object') ? catalog.tests : null;
+    const t = (tests && typeof testType === 'string' && Object.prototype.hasOwnProperty.call(tests, testType))
+        ? tests[testType]
+        : null;
+    if (t && typeof t === 'object') {
         title.textContent = t.name || testType;
         const minutes = t.duration ? Math.round(t.duration / 60) : null;
         const durationText = minutes ? `${minutes} Minuten` : 'Unbekannt';
