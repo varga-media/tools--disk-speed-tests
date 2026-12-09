@@ -109,6 +109,31 @@ class TestMonitoringMetricSummary(unittest.TestCase):
 
             self.assertEqual(summary["avg"], 0.0)
 
+    def test_get_metric_summary_ignores_oversized_int_without_overflow(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            monitor = self._create_monitor(tmpdir)
+            monitor.log_metric("huge_int", 100.0, unit="MB/s")
+            monitor.log_metric("huge_int", 10**400, unit="MB/s")
+            monitor.log_metric("huge_int", 200, unit="MB/s")
+
+            summary = monitor.get_metric_summary("huge_int")
+
+            self.assertEqual(summary["count"], 2)
+            self.assertEqual(summary["min"], 100.0)
+            self.assertEqual(summary["max"], 200)
+            self.assertAlmostEqual(summary["avg"], 150.0)
+            self.assertEqual(summary["latest"], 200)
+            self.assertEqual(summary["unit"], "MB/s")
+
+    def test_get_metric_summary_only_oversized_int_returns_no_values_error(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            monitor = self._create_monitor(tmpdir)
+            monitor.log_metric("huge_int_only", 10**400)
+
+            summary = monitor.get_metric_summary("huge_int_only")
+
+            self.assertEqual(summary, {"error": "No values for metric"})
+
 
 if __name__ == "__main__":
     unittest.main()

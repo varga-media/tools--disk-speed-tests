@@ -343,6 +343,16 @@ class PerformanceMonitor:
         except Exception as e:
             return {'error': f'Failed to calculate metrics delta: {e}'}
     
+    @staticmethod
+    def _is_finite_metric_value(value: Any) -> bool:
+        """Return True iff *value* is a finite non-boolean int/float representable as float."""
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return False
+        try:
+            return math.isfinite(value)
+        except OverflowError:
+            return False
+
     def get_metric_summary(self, metric_name: str) -> Dict[str, Any]:
         """Get statistical summary of a collected metric."""
         if metric_name not in self.metrics:
@@ -351,9 +361,7 @@ class PerformanceMonitor:
         values = [
             m['value']
             for m in self.metrics[metric_name]
-            if isinstance(m.get('value'), (int, float))
-            and not isinstance(m.get('value'), bool)
-            and math.isfinite(m['value'])
+            if self._is_finite_metric_value(m.get('value'))
         ]
         
         if not values:
