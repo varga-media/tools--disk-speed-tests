@@ -64,7 +64,7 @@ class PerformanceMonitor:
             log_dir: Directory for log files. If None, uses logs/ in current directory.
         """
         self.log_dir = Path(log_dir) if log_dir else Path("logs")
-        self.log_dir.mkdir(exist_ok=True)
+        self.log_dir.mkdir(parents=True, exist_ok=True)
         
         self.metrics = {}
         self.start_time = time.time()
