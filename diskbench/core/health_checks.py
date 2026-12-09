@@ -4,6 +4,7 @@ System health checks for diskbench monitoring.
 Provides comprehensive health monitoring including disk health,
 system resources, dependencies, and operational status checks.
 """
+import math
 import os
 import subprocess
 import shutil
@@ -552,19 +553,22 @@ class SystemHealthChecker:
                         
                         for sensor_name, sensor_list in temps.items():
                             for sensor in sensor_list:
+                                current_temp = sensor.current
+                                if isinstance(current_temp, bool) or not isinstance(current_temp, (int, float)) or not math.isfinite(current_temp):
+                                    continue
                                 temp_data = {
                                     'sensor': f"{sensor_name}_{sensor.label or 'unknown'}",
-                                    'temperature_celsius': sensor.current,
+                                    'temperature_celsius': current_temp,
                                     'high_threshold': sensor.high,
                                     'critical_threshold': sensor.critical
                                 }
                                 temp_info.append(temp_data)
                                 
                                 # Check thresholds
-                                if sensor.current > self.thresholds['temperature_critical_celsius']:
-                                    critical_temps.append(f"{temp_data['sensor']}: {sensor.current:.1f}°C")
-                                elif sensor.current > self.thresholds['temperature_warning_celsius']:
-                                    warning_temps.append(f"{temp_data['sensor']}: {sensor.current:.1f}°C")
+                                if current_temp > self.thresholds['temperature_critical_celsius']:
+                                    critical_temps.append(f"{temp_data['sensor']}: {current_temp:.1f}°C")
+                                elif current_temp > self.thresholds['temperature_warning_celsius']:
+                                    warning_temps.append(f"{temp_data['sensor']}: {current_temp:.1f}°C")
                         
                         # Determine status
                         if critical_temps:
