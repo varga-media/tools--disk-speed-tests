@@ -43,6 +43,10 @@ DiskBenchApp.prototype.callBridgeAPI = async function(endpoint, options = {}) {
 };
 
 DiskBenchApp.prototype.executeDiskBenchCommand = async function(args) {
+    if (!Array.isArray(args)) {
+        throw new Error(`Unsupported command: ${args}`);
+    }
+
     if (args[0] === '--list-disks' && args[1] === '--json') {
         return await this.callBridgeAPI('/api/disks');
     }

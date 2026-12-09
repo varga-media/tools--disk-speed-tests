@@ -69,3 +69,17 @@ test('executeDiskBenchCommand preserves error propagation and valid startResult 
     assert.equal(okApp.currentTestDuration, 60);
     assert.deepEqual(polledIds, ['test-123']);
 });
+
+test('executeDiskBenchCommand rejects non-array args with Unsupported command Error instead of TypeError', async () => {
+    const { app } = loadApiApp(async () => ({ success: true }));
+
+    for (const invalidArgs of [null, undefined, '--version', 123, {}]) {
+        await assert.rejects(
+            () => app.executeDiskBenchCommand(invalidArgs),
+            (err) => err && err.name === 'Error' && err.message === `Unsupported command: ${invalidArgs}`,
+        );
+    }
+
+    const versionRes = await app.executeDiskBenchCommand(['--version']);
+    assert.deepEqual(JSON.parse(JSON.stringify(versionRes)), { success: true });
+});
