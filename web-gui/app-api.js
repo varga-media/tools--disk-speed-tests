@@ -97,10 +97,10 @@ DiskBenchApp.prototype.pollTestStatus = async function(testId) {
 
     try {
         const result = await this.callBridgeAPI(`/api/test/${testId}`);
-        this.resetCircuitBreaker();
-        this.hideConnectionWarning();
 
-        if (result.success && result.test_info) {
+        if (result && result.success && result.test_info) {
+            this.resetCircuitBreaker();
+            this.hideConnectionWarning();
             const testInfo = result.test_info;
             this.updateEnhancedProgress(testInfo);
             this.updateProgressDetails(`Phase: ${testInfo.current_phase || 'Running'} | ${testInfo.message || ''}`);
@@ -124,7 +124,7 @@ DiskBenchApp.prototype.pollTestStatus = async function(testId) {
                 this.handleTestStopped('Test ended (unknown status)');
             }
         } else {
-            this.recordPollFailure(testId, result.error || 'Error fetching test status');
+            this.recordPollFailure(testId, (result && result.error) || 'Error fetching test status');
         }
     } catch (error) {
         console.error('Polling error:', error);
