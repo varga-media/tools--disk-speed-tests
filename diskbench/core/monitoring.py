@@ -242,12 +242,12 @@ class PerformanceMonitor:
             }
         )
         
-        exception_occurred = False
+        completed = False
         try:
             yield
+            completed = True
             
         except Exception as e:
-            exception_occurred = True
             end_time = time.time()
             duration = end_time - start_time
             
@@ -277,7 +277,7 @@ class PerformanceMonitor:
             raise
         
         finally:
-            if not exception_occurred:
+            if completed:
                 end_time = time.time()
                 duration = end_time - start_time
                 end_metrics = self.get_system_metrics()
