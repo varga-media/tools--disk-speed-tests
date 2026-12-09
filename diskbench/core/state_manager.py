@@ -280,32 +280,32 @@ class StateManager:
                     ORDER BY tr.started_at DESC
                 ''')
                 
-                orphaned = []
-                for row in cursor:
-                    test_data = dict(row)
-                    
-                    # Check if process still exists
-                    if test_data['pid']:
-                        if self._process_exists(test_data['pid']):
-                            # Process still running - can potentially reconnect
-                            test_data['recoverable'] = True
-                        else:
-                            # Process gone - mark as disconnected
-                            self.update_test_status(test_data['id'], 'failed', 
-                                                   error_message='Process terminated unexpectedly during server restart')
-                            test_data['recoverable'] = False
+                rows = [dict(row) for row in cursor.fetchall()]
+
+            orphaned = []
+            for test_data in rows:
+                # Check if process still exists
+                if test_data['pid']:
+                    if self._process_exists(test_data['pid']):
+                        # Process still running - can potentially reconnect
+                        test_data['recoverable'] = True
                     else:
-                        # No PID tracked - mark as unknown
-                        self.update_test_status(test_data['id'], 'failed',
-                                               error_message='Test status unknown after server restart')
+                        # Process gone - mark as disconnected
+                        self.update_test_status(test_data['id'], 'failed', 
+                                               error_message='Process terminated unexpectedly during server restart')
                         test_data['recoverable'] = False
-                    
-                    orphaned.append(test_data)
+                else:
+                    # No PID tracked - mark as unknown
+                    self.update_test_status(test_data['id'], 'failed',
+                                           error_message='Test status unknown after server restart')
+                    test_data['recoverable'] = False
                 
-                if orphaned:
-                    self.logger.warning(f"Recovered {len(orphaned)} orphaned tests")
-                
-                return orphaned
+                orphaned.append(test_data)
+            
+            if orphaned:
+                self.logger.warning(f"Recovered {len(orphaned)} orphaned tests")
+            
+            return orphaned
                 
         except Exception as e:
             self.logger.error(f"Failed to recover orphaned tests: {e}")
