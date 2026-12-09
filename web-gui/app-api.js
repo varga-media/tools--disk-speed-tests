@@ -32,7 +32,7 @@ DiskBenchApp.prototype.callBridgeAPI = async function(endpoint, options = {}) {
         }
         return await response.json();
     } catch (error) {
-        if (error.name === 'AbortError') {
+        if (error && error.name === 'AbortError') {
             throw new Error(`Request to ${endpoint} timed out after ${timeoutMs}ms`);
         }
         console.error(`API call failed for ${url}:`, error);

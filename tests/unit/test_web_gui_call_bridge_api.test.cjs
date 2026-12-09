@@ -63,3 +63,42 @@ test('callBridgeAPI preserves default and custom options behavior', async () => 
     assert.equal(calls[1].opts.timeout, undefined);
     assert.equal(timeouts[1], 4321);
 });
+
+test('callBridgeAPI rethrows null and undefined rejection reasons without TypeError', async () => {
+    const { app: appNull } = loadApiApp(async () => {
+        throw null;
+    });
+    await assert.rejects(
+        () => appNull.callBridgeAPI('/api/status'),
+        (err) => err === null,
+    );
+
+    const { app: appUndef } = loadApiApp(async () => {
+        throw undefined;
+    });
+    await assert.rejects(
+        () => appUndef.callBridgeAPI('/api/status'),
+        (err) => err === undefined,
+    );
+});
+
+test('callBridgeAPI preserves AbortError timeout message and normal Error rethrow', async () => {
+    const abortErr = new Error('aborted');
+    abortErr.name = 'AbortError';
+    const { app: appAbort } = loadApiApp(async () => {
+        throw abortErr;
+    });
+    await assert.rejects(
+        () => appAbort.callBridgeAPI('/api/status', { timeout: 250 }),
+        { message: 'Request to /api/status timed out after 250ms' },
+    );
+
+    const networkErr = new Error('ECONNREFUSED');
+    const { app: appNet } = loadApiApp(async () => {
+        throw networkErr;
+    });
+    await assert.rejects(
+        () => appNet.callBridgeAPI('/api/status'),
+        (err) => err === networkErr,
+    );
+});
