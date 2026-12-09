@@ -99,7 +99,7 @@ DiskBenchApp.prototype.renderImplementationDetails = function(results) {
 
 DiskBenchApp.prototype.renderTest1Analysis = function(results) {
     const container = document.getElementById('qlabAnalysis');
-    const summary = results.fio_results?.summary || {};
+    const summary = results?.fio_results?.summary || {};
     document.getElementById('detailedMetrics').innerHTML = '';
 
     const readBW = _toFiniteNumber(summary.total_read_bw) / 1024;
@@ -138,7 +138,7 @@ DiskBenchApp.prototype.renderTest1Analysis = function(results) {
 
 DiskBenchApp.prototype._renderQLabTestAnalysis = function(results, title, requiredBW) {
     const container = document.getElementById('qlabAnalysis');
-    const summary = results.fio_results?.summary || {};
+    const summary = results?.fio_results?.summary || {};
     document.getElementById('detailedMetrics').innerHTML = '';
 
     const readBW = _toFiniteNumber(summary.total_read_bw) / 1024;
@@ -179,7 +179,7 @@ DiskBenchApp.prototype.renderThermalMaximumAnalysis = function(results) {
 
 DiskBenchApp.prototype.renderGenericAnalysis = function(results) {
     const container = document.getElementById('qlabAnalysis');
-    const summary = results.fio_results?.summary || {};
+    const summary = results?.fio_results?.summary || {};
     document.getElementById('detailedMetrics').innerHTML = '';
 
     const readBW = _toFiniteNumber(summary.total_read_bw) / 1024;
