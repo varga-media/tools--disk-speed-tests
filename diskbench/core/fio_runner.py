@@ -440,6 +440,8 @@ class FioRunner:
     @staticmethod
     def _clean_json_output(content: str) -> str:
         """Strip known leading FIO banners while keeping the JSON body intact."""
+        if not isinstance(content, str):
+            return ""
         lines = content.splitlines(keepends=True)
         for index, line in enumerate(lines):
             if line.strip() and not re.fullmatch(
