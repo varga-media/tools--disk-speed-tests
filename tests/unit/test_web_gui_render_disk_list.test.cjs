@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const coreSource = fs.readFileSync(path.join(__dirname, '..', '..', 'web-gui', 'app-core.js'), 'utf8');
 const disksSource = fs.readFileSync(path.join(__dirname, '..', '..', 'web-gui', 'app-disks.js'), 'utf8');
 
-function createRenderContext() {
+function createRenderContext({ hasDiskList = true, hasTemplate = true, hasTemplateContent = true } = {}) {
     const appended = [];
     const diskList = {
         innerHTML: '',
@@ -16,7 +16,7 @@ function createRenderContext() {
         },
     };
 
-    const template = {
+    const template = hasTemplateContent ? {
         content: {
             cloneNode() {
                 const classes = new Set();
@@ -51,14 +51,14 @@ function createRenderContext() {
                 };
             },
         },
-    };
+    } : {};
 
     const sandbox = vm.createContext({
         console: { ...console, error() {} },
         document: {
             getElementById(id) {
-                if (id === 'diskList') return diskList;
-                if (id === 'disk-item-template') return template;
+                if (id === 'diskList') return hasDiskList ? diskList : null;
+                if (id === 'disk-item-template') return hasTemplate ? template : null;
                 return null;
             },
         },
@@ -162,4 +162,29 @@ test('renderDiskList handles non-string disk.type without throwing TypeError', (
     assert.equal(appended.length, 2);
     assert.equal(appended[0].metaEl.className, 'disk-type ');
     assert.equal(appended[1].metaEl.className, 'disk-type ');
+});
+
+test('renderDiskList returns safely when #diskList or #disk-item-template is missing', () => {
+    const sampleDisks = [
+        {
+            device: '/dev/disk5',
+            name: 'External NVMe',
+            size: '1 TB',
+            file_system: 'APFS',
+            type: 'SSD',
+            suitable_for_testing: true,
+        },
+    ];
+
+    const missingList = createRenderContext({ hasDiskList: false });
+    assert.doesNotThrow(() => missingList.app.renderDiskList(sampleDisks));
+    assert.equal(missingList.appended.length, 0);
+
+    const missingTemplate = createRenderContext({ hasTemplate: false });
+    assert.doesNotThrow(() => missingTemplate.app.renderDiskList(sampleDisks));
+    assert.equal(missingTemplate.appended.length, 0);
+
+    const missingTemplateContent = createRenderContext({ hasTemplateContent: false });
+    assert.doesNotThrow(() => missingTemplateContent.app.renderDiskList(sampleDisks));
+    assert.equal(missingTemplateContent.appended.length, 0);
 });

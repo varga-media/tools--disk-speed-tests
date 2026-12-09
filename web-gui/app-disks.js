@@ -33,6 +33,7 @@ DiskBenchApp.prototype.loadAvailableDisks = async function() {
 DiskBenchApp.prototype.renderDiskList = function(disks) {
     const diskList = document.getElementById('diskList');
     const template = document.getElementById('disk-item-template');
+    if (!diskList || !template || !template.content) return;
 
     const suitableDisks = Array.isArray(disks)
         ? disks.filter(disk => disk && disk.suitable_for_testing)
