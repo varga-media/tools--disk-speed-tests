@@ -92,4 +92,42 @@ test('updateSetupUI disables startInstallation on steps 3 and 4 while preserving
     app.updateSetupUI();
     assert.equal(elements.get('startInstallation').disabled, true);
     assert.equal(elements.get('runValidation').disabled, true);
+    assert.equal(elements.get('setupWizard').classList.contains('hidden'), false);
+    assert.equal(elements.get('testingSection').classList.contains('hidden'), true);
+
+    app.currentTab = 'testing';
+    app.updateSetupUI();
+    assert.equal(elements.get('setupWizard').classList.contains('hidden'), true);
+    assert.equal(elements.get('testingSection').classList.contains('hidden'), false);
+});
+
+test('updateSetupUI does not throw when DOM elements are missing', () => {
+    const sandbox = vm.createContext({
+        console: { ...console, error() {} },
+        document: {
+            getElementById() {
+                return null;
+            },
+        },
+        JSON,
+    });
+    vm.runInContext(
+        `${coreSource}\n;globalThis.DiskBenchApp = DiskBenchApp;\n${setupSource}`,
+        sandbox,
+    );
+    const app = Object.create(sandbox.DiskBenchApp.prototype);
+    app.setupState = {
+        systemStatus: 'checked',
+        fioAvailable: true,
+        fioWorking: true,
+        diskAccess: true,
+        setupStep: 3,
+        installationInProgress: false,
+    };
+
+    app.currentTab = 'setup';
+    assert.doesNotThrow(() => app.updateSetupUI());
+
+    app.currentTab = 'testing';
+    assert.doesNotThrow(() => app.updateSetupUI());
 });

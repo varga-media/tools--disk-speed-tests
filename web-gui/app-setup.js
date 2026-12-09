@@ -112,29 +112,40 @@ DiskBenchApp.prototype.updateSetupUI = function() {
     const testingSection = document.getElementById('testingSection');
 
     if (this.currentTab === 'setup') {
-        setupWizard.classList.remove('hidden');
-        testingSection.classList.add('hidden');
+        if (setupWizard) setupWizard.classList.remove('hidden');
+        if (testingSection) testingSection.classList.add('hidden');
     } else {
-        setupWizard.classList.add('hidden');
-        testingSection.classList.remove('hidden');
+        if (setupWizard) setupWizard.classList.add('hidden');
+        if (testingSection) testingSection.classList.remove('hidden');
     }
 
     ['step1Indicator', 'step2Indicator', 'step3Indicator', 'step4Indicator'].forEach((id, i) => {
-        document.getElementById(id).classList.toggle('active', this.setupState.setupStep >= i + 1);
+        const indicator = document.getElementById(id);
+        if (indicator) indicator.classList.toggle('active', this.setupState.setupStep >= i + 1);
     });
 
-    document.getElementById('statusMessage').textContent = this.getSetupStatusMessage();
-    document.getElementById('fioStatus').textContent = this.getFIOStatus();
-    document.getElementById('diskStatus').textContent = this.getDiskAccessStatus();
+    const statusMessage = document.getElementById('statusMessage');
+    if (statusMessage) statusMessage.textContent = this.getSetupStatusMessage();
+    const fioStatus = document.getElementById('fioStatus');
+    if (fioStatus) fioStatus.textContent = this.getFIOStatus();
+    const diskStatus = document.getElementById('diskStatus');
+    if (diskStatus) diskStatus.textContent = this.getDiskAccessStatus();
 
-    document.getElementById('startInstallation').disabled = this.setupState.installationInProgress || this.setupState.setupStep < 2 || this.setupState.setupStep >= 3;
-    document.getElementById('runValidation').disabled = this.setupState.installationInProgress || this.setupState.setupStep < 3 || this.setupState.setupStep >= 4;
-    document.getElementById('closeSetup').disabled = this.setupState.setupStep < 4;
-    document.getElementById('skipSetup').disabled = this.setupState.setupStep >= 4;
-    document.getElementById('retrySetup').disabled = this.setupState.installationInProgress;
+    const startInstallation = document.getElementById('startInstallation');
+    if (startInstallation) startInstallation.disabled = this.setupState.installationInProgress || this.setupState.setupStep < 2 || this.setupState.setupStep >= 3;
+    const runValidation = document.getElementById('runValidation');
+    if (runValidation) runValidation.disabled = this.setupState.installationInProgress || this.setupState.setupStep < 3 || this.setupState.setupStep >= 4;
+    const closeSetup = document.getElementById('closeSetup');
+    if (closeSetup) closeSetup.disabled = this.setupState.setupStep < 4;
+    const skipSetup = document.getElementById('skipSetup');
+    if (skipSetup) skipSetup.disabled = this.setupState.setupStep >= 4;
+    const retrySetup = document.getElementById('retrySetup');
+    if (retrySetup) retrySetup.disabled = this.setupState.installationInProgress;
 
-    document.getElementById('installationProgress').classList.toggle('hidden', !this.setupState.installationInProgress);
-    document.getElementById('setupCompleteMessage').classList.toggle('hidden', this.setupState.setupStep < 4);
+    const installationProgress = document.getElementById('installationProgress');
+    if (installationProgress) installationProgress.classList.toggle('hidden', !this.setupState.installationInProgress);
+    const setupCompleteMessage = document.getElementById('setupCompleteMessage');
+    if (setupCompleteMessage) setupCompleteMessage.classList.toggle('hidden', this.setupState.setupStep < 4);
 };
 
 DiskBenchApp.prototype.getSetupStatusMessage = function() {
