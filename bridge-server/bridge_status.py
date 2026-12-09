@@ -124,6 +124,7 @@ class BridgeStatusMixin:
             return {'success': False, 'error': 'Corrupted test state'}
 
         test_info = raw_info.copy()
+        test_info['test_id'] = test_id
         if test_info.get('status') == 'running':
             start_raw = test_info.get('start_time')
             try:
