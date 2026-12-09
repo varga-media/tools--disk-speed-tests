@@ -212,6 +212,8 @@ class TestControlMixin:
             if not isinstance(test_id, str) or test_id not in self.running_tests:
                 return {'success': False, 'error': 'Test not found'}
             test_info = self.running_tests[test_id]
+            if not isinstance(test_info, dict):
+                return {'success': False, 'error': 'Corrupted test state'}
             if test_info.get('status') not in ['running', 'starting']:
                 return {
                     'success': False,
