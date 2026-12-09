@@ -235,11 +235,16 @@ class DiskBenchBridgeCore:
     def validate_setup(self):
         """Run setup validation tests."""
         result = self.execute_diskbench_command(['--validate', '--json'])
-        if result and result.get('checks'):
+        if not isinstance(result, dict):
+            return {'success': False, 'error': 'Invalid validation result format'}
+        checks = result.get('checks')
+        if isinstance(checks, dict) and checks:
             tests = []
-            for check_name, check_data in result['checks'].items():
+            for check_name, check_data in checks.items():
+                if not isinstance(check_data, dict):
+                    return {'success': False, 'error': 'Invalid validation result format'}
                 tests.append({
-                    'name': check_name.replace('_', ' ').title(),
+                    'name': str(check_name).replace('_', ' ').title(),
                     'passed': check_data.get('passed', False),
                     'result': check_data.get('message', 'Unknown'),
                 })
@@ -248,7 +253,7 @@ class DiskBenchBridgeCore:
                 'tests': tests,
                 'overall_status': result.get('overall_status', 'unknown'),
             }
-        elif result and result.get('success') is False:
+        elif result.get('success') is False:
             return result
         else:
             return {'success': False, 'error': 'Invalid validation result format'}
