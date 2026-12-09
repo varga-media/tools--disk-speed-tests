@@ -144,7 +144,7 @@ class DiskBenchApp {
 
     initializeCharts() {
         const ctx = document.getElementById('bandwidthChart');
-        if (!ctx) return;
+        if (!ctx || typeof Chart !== 'function') return;
         this.bandwidthChart = new Chart(ctx, {
             type: 'line',
             data: {
