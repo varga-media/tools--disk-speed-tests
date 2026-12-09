@@ -246,7 +246,7 @@ class EnhancedFioRunner(FioRunner):
     
     def _log_test_performance_metrics(self, result: Dict[str, Any], tags: Dict[str, str]):
         """Log detailed performance metrics from test results."""
-        if not self.monitor or 'jobs' not in result:
+        if not self.monitor or not isinstance(result, dict) or 'jobs' not in result:
             return
         
         try:
