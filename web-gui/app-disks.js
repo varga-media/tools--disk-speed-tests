@@ -216,7 +216,11 @@ DiskBenchApp.prototype.saveCustomTest = function() {
     }
     const id = 'custom_' + Date.now();
     this.customTests[id] = { id, name, params };
-    localStorage.setItem('qlab_custom_tests', JSON.stringify(this.customTests));
+    try {
+        localStorage.setItem('qlab_custom_tests', JSON.stringify(this.customTests));
+    } catch (e) {
+        console.error('Failed to save custom tests', e);
+    }
     this.closeCustomTestModal();
     this.loadTests();
 };

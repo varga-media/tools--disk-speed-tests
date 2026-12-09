@@ -7,9 +7,10 @@ const vm = require('node:vm');
 const coreSource = fs.readFileSync(path.join(__dirname, '..', '..', 'web-gui', 'app-core.js'), 'utf8');
 const disksSource = fs.readFileSync(path.join(__dirname, '..', '..', 'web-gui', 'app-disks.js'), 'utf8');
 
-function createSaveContext(initialCustomTests, fieldValues = {}) {
+function createSaveContext(initialCustomTests, fieldValues = {}, options = {}) {
     const storage = new Map();
     const alerts = [];
+    const errors = [];
     let closeModalCalls = 0;
     let loadTestsCalls = 0;
 
@@ -25,7 +26,12 @@ function createSaveContext(initialCustomTests, fieldValues = {}) {
     };
 
     const sandbox = vm.createContext({
-        console: { ...console, error() {} },
+        console: {
+            ...console,
+            error(...args) {
+                errors.push(args);
+            },
+        },
         alert(msg) {
             alerts.push(msg);
         },
@@ -36,6 +42,9 @@ function createSaveContext(initialCustomTests, fieldValues = {}) {
         },
         localStorage: {
             setItem(key, value) {
+                if (options.throwOnSetItem) {
+                    throw options.throwOnSetItem;
+                }
                 storage.set(key, value);
             },
             getItem(key) {
@@ -67,6 +76,7 @@ function createSaveContext(initialCustomTests, fieldValues = {}) {
         app,
         storage,
         alerts,
+        errors,
         getCloseModalCalls: () => closeModalCalls,
         getLoadTestsCalls: () => loadTestsCalls,
     };
@@ -110,4 +120,19 @@ test('saveCustomTest preserves existing customTests entries and persists new ent
     assert.deepEqual(Object.keys(saved), ['custom_1', 'custom_1700000000000']);
     assert.equal(saved.custom_1.name, 'Existing');
     assert.equal(saved.custom_1700000000000.name, 'My Custom Test');
+});
+
+test('saveCustomTest does not crash when localStorage.setItem throws', () => {
+    const quotaError = new Error('QuotaExceededError');
+    const { app, errors, getCloseModalCalls, getLoadTestsCalls } = createSaveContext(
+        {},
+        {},
+        { throwOnSetItem: quotaError },
+    );
+
+    assert.doesNotThrow(() => app.saveCustomTest());
+    assert.equal(app.customTests.custom_1700000000000.name, 'My Custom Test');
+    assert.equal(getCloseModalCalls(), 1);
+    assert.equal(getLoadTestsCalls(), 1);
+    assert.equal(errors.length, 1);
 });
