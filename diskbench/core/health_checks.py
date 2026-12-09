@@ -652,6 +652,15 @@ class SystemHealthChecker:
             # Wait a short time and measure again
             time.sleep(0.5)
             final_io = psutil.disk_io_counters()
+            if not final_io:
+                return HealthCheckResult(
+                    name="disk_io_performance",
+                    status=HealthStatus.UNKNOWN,
+                    message="Disk I/O counters not available",
+                    details={'io_counters_available': False},
+                    timestamp=time.time(),
+                    duration_ms=(time.time() - start_time) * 1000
+                )
             
             # Calculate I/O metrics
             read_bytes_diff = final_io.read_bytes - initial_io.read_bytes
