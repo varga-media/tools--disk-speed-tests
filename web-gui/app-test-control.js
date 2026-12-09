@@ -10,12 +10,12 @@ DiskBenchApp.prototype.startTest = async function() {
     this.testResults = null;
     this.currentTestDuration = 0;
 
-    document.getElementById('progressSection').classList.remove('hidden');
-    document.getElementById('resultsSection').classList.add('hidden');
-    document.getElementById('startTest').classList.add('hidden');
-    document.getElementById('stopTest').classList.remove('hidden');
-    document.getElementById('stopAllTests').classList.add('hidden');
-    document.getElementById('exportResults').classList.add('hidden');
+    document.getElementById('progressSection')?.classList.remove('hidden');
+    document.getElementById('resultsSection')?.classList.add('hidden');
+    document.getElementById('startTest')?.classList.add('hidden');
+    document.getElementById('stopTest')?.classList.remove('hidden');
+    document.getElementById('stopAllTests')?.classList.add('hidden');
+    document.getElementById('exportResults')?.classList.add('hidden');
     this.updateProgress(0, 'Preparing test...');
 
     if (this.bandwidthChart) {
@@ -75,9 +75,9 @@ DiskBenchApp.prototype.startTest = async function() {
         this.isTestRunning = false;
         this.currentTestId = null;
         this.updateUI();
-        document.getElementById('startTest').classList.remove('hidden');
-        document.getElementById('stopTest').classList.add('hidden');
-        document.getElementById('stopAllTests').classList.add('hidden');
+        document.getElementById('startTest')?.classList.remove('hidden');
+        document.getElementById('stopTest')?.classList.add('hidden');
+        document.getElementById('stopAllTests')?.classList.add('hidden');
     }
 };
 
