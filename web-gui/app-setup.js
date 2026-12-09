@@ -155,6 +155,7 @@ DiskBenchApp.prototype.getDiskAccessStatus = function() {
 
 DiskBenchApp.prototype.showSetupError = function(message) {
     const errorElement = document.getElementById('setupErrorMessage');
+    if (!errorElement) return;
     errorElement.textContent = message;
     errorElement.classList.remove('hidden');
 };
