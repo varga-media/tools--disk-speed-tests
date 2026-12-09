@@ -241,7 +241,9 @@ def validate_arguments(args: argparse.Namespace) -> List[str]:
 
     # Custom config file validation
     if args.custom_config:
-        if not os.path.exists(args.custom_config):
+        if not isinstance(args.custom_config, str) or '\x00' in args.custom_config:
+            errors.append(f"Invalid custom config path: {args.custom_config}")
+        elif not os.path.exists(args.custom_config):
             errors.append(f"Custom config file not found: {args.custom_config}")
         elif not os.access(args.custom_config, os.R_OK):
             errors.append(f"Custom config file is not readable: {args.custom_config}")
