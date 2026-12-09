@@ -85,8 +85,8 @@ DiskBenchApp.prototype.stopTest = async function() {
     if (!this.isTestRunning || !this.currentTestId) return;
     try {
         const result = await this.callBridgeAPI(`/api/test/stop/${this.currentTestId}`, { method: 'POST' });
-        if (result.success) this.handleTestStopped('Test stopped by user');
-        else throw new Error(result.error || 'Failed to stop test');
+        if (result && result.success) this.handleTestStopped('Test stopped by user');
+        else throw new Error((result && result.error) || 'Failed to stop test');
     } catch (error) {
         console.error('Stop test failed:', error);
         this.handleTestStopped(`Stop failed: ${error.message}`);
@@ -97,8 +97,8 @@ DiskBenchApp.prototype.stopAllTests = async function() {
     if (!this.isTestRunning) return;
     try {
         const result = await this.callBridgeAPI('/api/test/stop-all', { method: 'POST' });
-        if (result.success) this.handleTestStopped('All tests stopped by user');
-        else throw new Error(result.error || 'Failed to stop all tests');
+        if (result && result.success) this.handleTestStopped('All tests stopped by user');
+        else throw new Error((result && result.error) || 'Failed to stop all tests');
     } catch (error) {
         console.error('Stop all tests failed:', error);
         this.handleTestStopped(`Stop all failed: ${error.message}`);
