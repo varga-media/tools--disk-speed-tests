@@ -242,7 +242,8 @@ DiskBenchApp.prototype.deleteCustomTest = function(id) {
 };
 
 DiskBenchApp.prototype.openCustomTestModal = function() {
-    document.getElementById('customTestModal').classList.remove('hidden');
+    const modal = document.getElementById('customTestModal');
+    if (modal) modal.classList.remove('hidden');
 };
 
 DiskBenchApp.prototype.closeCustomTestModal = function() {
