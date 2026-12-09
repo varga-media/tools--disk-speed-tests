@@ -187,6 +187,7 @@ class DiskBenchApp {
         const startButton = document.getElementById('startTest');
         const stopButton = document.getElementById('stopTest');
         const stopAllButton = document.getElementById('stopAllTests');
+        if (!startButton || !stopButton || !stopAllButton) return;
         const canStartTest = this.selectedDisk && !this.isTestRunning;
 
         startButton.disabled = !canStartTest;
