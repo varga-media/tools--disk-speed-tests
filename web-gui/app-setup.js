@@ -38,11 +38,11 @@ DiskBenchApp.prototype.startInstallation = async function() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'install_fio' })
         });
-        if (result.success) {
+        if (result && result.success) {
             await this.checkSystemStatus();
             this.setupState.setupStep = 3;
         } else {
-            throw new Error(result.error || 'Installation failed');
+            throw new Error((result && result.error) || 'Installation failed');
         }
     } catch (error) {
         console.error('Installation error:', error);
