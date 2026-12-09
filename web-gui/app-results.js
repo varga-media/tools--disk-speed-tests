@@ -83,7 +83,8 @@ DiskBenchApp.prototype.renderDetailedMetrics = function(fioResults) {
 
 DiskBenchApp.prototype.renderImplementationDetails = function(results) {
     const container = document.getElementById('implementationInfo');
-    const testInfo = results.test_info || {};
+    if (!container) return;
+    const testInfo = (results && typeof results === 'object' && results.test_info && typeof results.test_info === 'object') ? results.test_info : {};
     const alias = this.getDiskAlias(testInfo.disk_path || this.selectedDisk?.device || '') || '';
     const aliasLine = alias ? `<p><strong>Disk label:</strong> ${this._escapeHTML(alias)}</p>` : '';
     container.innerHTML = `
