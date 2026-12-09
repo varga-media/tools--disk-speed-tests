@@ -247,7 +247,7 @@ def validate_arguments(args: argparse.Namespace) -> List[str]:
             errors.append(f"Custom config file is not readable: {args.custom_config}")
 
     # Size validation
-    if not 1 <= args.size <= 1000:
+    if isinstance(args.size, bool) or not isinstance(args.size, int) or not 1 <= args.size <= 1000:
         errors.append("Test size must be between 1 and 1000 GB")
 
     return errors
