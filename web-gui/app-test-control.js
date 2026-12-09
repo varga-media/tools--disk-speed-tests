@@ -112,9 +112,12 @@ DiskBenchApp.prototype.handleTestStopped = function(message) {
     this.hideConnectionWarning();
     this.updateProgress(0, message);
     this.updateUI();
-    document.getElementById('startTest').classList.remove('hidden');
-    document.getElementById('stopTest').classList.add('hidden');
-    document.getElementById('stopAllTests').classList.add('hidden');
+    const startTest = document.getElementById('startTest');
+    const stopTest = document.getElementById('stopTest');
+    const stopAllTests = document.getElementById('stopAllTests');
+    if (startTest) startTest.classList.remove('hidden');
+    if (stopTest) stopTest.classList.add('hidden');
+    if (stopAllTests) stopAllTests.classList.add('hidden');
 };
 
 DiskBenchApp.prototype.checkForActiveTest = function() {
